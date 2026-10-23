@@ -1,0 +1,295 @@
+{
+  "version": "2026.1",
+  "description": "Canonical test vectors for OneAddress protocol 2026.1. HMAC vectors are fully deterministic. ECDH vectors use pre-computed fixed keypairs for reproducibility.",
+  "hmac_sha256": [
+    {
+      "id": "hmac-1",
+      "description": "Normal address.updated body — signed as ${timestamp}.${body}",
+      "algorithm": "HMAC-SHA256",
+      "signing_format": "${timestamp}.${body}",
+      "secret": "whsec_test_conformance_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "timestamp": "1748000000",
+      "body": "{\"event\":\"address.updated\",\"oneaddress_version\":\"2026.1\",\"version\":\"2026.1\",\"partner_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}",
+      "signed_material": "1748000000.{\"event\":\"address.updated\",\"oneaddress_version\":\"2026.1\",\"version\":\"2026.1\",\"partner_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}",
+      "expected_hex": "bca4ba03a95f9a2462122eabc56382fc5e251ca7aa8f9e92982cf1304118c562"
+    },
+    {
+      "id": "hmac-2",
+      "description": "Empty body — signed as ${timestamp}.{}",
+      "algorithm": "HMAC-SHA256",
+      "signing_format": "${timestamp}.${body}",
+      "secret": "whsec_test_conformance_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "timestamp": "1748000000",
+      "body": "{}",
+      "signed_material": "1748000000.{}",
+      "expected_hex": "452a60b40e25a4172d95cabba562934a54ea87aaca6ad0147836430455e553f8"
+    },
+    {
+      "id": "hmac-3",
+      "description": "Body-only signing (no timestamp prefix) — MUST NOT match hmac-1",
+      "algorithm": "HMAC-SHA256",
+      "signing_format": "${body}",
+      "secret": "whsec_test_conformance_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "timestamp": "1748000000",
+      "body": "{\"event\":\"address.updated\",\"oneaddress_version\":\"2026.1\",\"version\":\"2026.1\",\"partner_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}",
+      "signed_material": "{\"event\":\"address.updated\",\"oneaddress_version\":\"2026.1\",\"version\":\"2026.1\",\"partner_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"}",
+      "expected_hex": "b95815da9fb28983b40bb4229242a74a04840e4954d8eaa29d75b17883002fe1"
+    }
+  ],
+  "ecdh_aes_gcm": [
+    {
+      "id": "ecdh-1",
+      "description": "Round-trip ECDH P-256 + HKDF-SHA256 + AES-256-GCM — v2 path (hkdfSalt present)",
+      "algorithm": "ECDH-P256+HKDF-SHA256+AES-256-GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "hkdf_info": "oneaddress:a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_public_key_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqFmYg3ct73DoAR3WHO5pUr/bVtaKUlLb9bd+g0KwJGZkgUhGop6JhSzQZw08zuvLbvkJXZnz0BHfsXy4MfeTjg==",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "ephemeral_public_key_raw_b64": "BHNUKUsCh1/hLweQgd2a9tUUYcdt+wDSXyh9fwh0+y1LSrADw5TxXCoNdu5pQGjP5+vmPpmeHDZbgr8f4Yw5Ue8=",
+      "hkdf_salt_b64": "xrEqO6lmGAy8p0BwmoDjFaiEDe1fMUXgRVhIb6fs4jw=",
+      "iv_b64": "hUVhMkh5/IaEMAuU",
+      "ciphertext_b64": "e2uF3lMDRijriRvfvuQOJggI+qkg4IZs3+Y+Ct1Y7o7tt5pPyv3Xdn9RYwuqgoNMUDfZaWL41xLvNkTGoUCY44JoA9+Bu8O6MtjIzOPBCjqu3BN4vABIBOBmGivqNlnHgcsR7dNnEl3Genfr6gmgmcVe",
+      "expected_plaintext": "{\"street\":\"42 Collins Street\",\"suburb\":\"Melbourne\",\"state\":\"VIC\",\"postcode\":\"3000\",\"country\":\"AU\"}"
+    },
+    {
+      "id": "ecdh-2",
+      "description": "Round-trip ECDH — legacy v1 path (no hkdfSalt, empty Uint8Array salt fallback)",
+      "algorithm": "ECDH-P256+HKDF-SHA256+AES-256-GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "hkdf_info": "oneaddress:a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_public_key_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqFmYg3ct73DoAR3WHO5pUr/bVtaKUlLb9bd+g0KwJGZkgUhGop6JhSzQZw08zuvLbvkJXZnz0BHfsXy4MfeTjg==",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "ephemeral_public_key_raw_b64": "BJJr6kyawVFxyvI08wo0Vv0NYRiUoLRp4DgNH1NDrehMJAmea9hE2AVa+HeSO/EmH9UmHdz5eTFNiCi/WqTbb4M=",
+      "hkdf_salt_b64": null,
+      "iv_b64": "q7B67SkkzQfhX3U0",
+      "ciphertext_b64": "qnnHwKYHYNFTSb36NQONjATMW/KSUw5ZcEuNu9QLyFUGYOFzSO8RptrlJIwxM+KB3RmfARewAO9wO+ztLOE5igaJUPSaklddgt/xLR+2L9MvU4mBVxnJnpBa+rd5CWtpNjfdODgsn7D95ABB",
+      "expected_plaintext": "{\"street\":\"1 Martin Place\",\"suburb\":\"Sydney\",\"state\":\"NSW\",\"postcode\":\"2000\",\"country\":\"AU\"}"
+    }
+  ],
+  "session_d5": [
+    {
+      "id": "session-d5-1",
+      "description": "D5 session envelope — decryptSession unwraps session_key_share (ECDH-ES + HKDF-SHA256 + AES-256-GCM, info=oneaddress:session-key-wrap:{partner_id}; wrapped_key = base64url(salt[32] || iv[12] || ciphertext+tag); epk = base64url SPKI) to recover SK_n, then AES-256-GCM-decrypts session_envelope = base64url(iv[12] || ciphertext+tag). Carries known_names + account_number + new_address. Generated by scripts/gen-d5-vector.ts against the same fixed partner keypair as the ecdh-* vectors.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "jd9eoxj26qPtw2b4pgEUFRStMJsvVyXBe-C0nd3ZoWQB1P2nqRYN32eQJx9PnbaR2GRrkHWbaLJu9hNLKi0gIR_Xt3GaJKMfmhx_3ZCWbZCMVak0ZahGAJ8hvmo",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN05BqD1PYe5TmtpC9ZK92PzgfL33y3ANmZI_9vlyIDTnwDeLOxNoODa29ACefZwz2Bzeu-6i_HGgAn3ga7-e_w",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "nJqzR4SnZk7iori1WcW3PGipUVU7TiwfP8HOiYD3HbJsRJmeDkazZawn31WYDO-OqWjYaq5oAR5l9xgLsoRbEgB-dmvjhiBGXg05YxP4CTyUfmq3i9tjWQ2oP7-AS4F9_uvNYZy2cxX4Gx3KlyzoJ69sToCGLqUODJBynaH2YmprhL6nI5kZgugKfoI84sKG8_mIyfIhuZrtGEQj1D1-Y8fhVRdm81N4vQEX-LQinvOp8k1mzT2hLT-MIt36LO3kAJ8t8v2rzFn5in564SZkjHLLApIzTYd8pEfuEx64zMx3LoC2QnfH1vSQnJnln3uKAR2dHv2T2kbWeaaGbC2W9uNrd7S-wa3Kt4ebRodccS2TDj4VvG18NzKbkCbVbWgdKp3yIC0XgQ",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "known_names": [
+          "Tim Hooper",
+          "Timmy Hooper"
+        ]
+      }
+    }
+  ],
+  "session_multi": [
+    {
+      "id": "session-multi-1",
+      "description": "D5 session envelope carrying ALL THREE update kinds — address, phone and email — with `update_types` naming them. Same unwrap as session-d5-1 (ECDH-ES + HKDF-SHA256 + AES-256-GCM, info=oneaddress:session-key-wrap:{partner_id}); only the plaintext shape differs. new_phone is canonical E.164 and new_email is lowercased — the canonical form is the contract for both, since a scalar matches exactly or not at all. Generated by scripts/gen-d5-multi-vector.ts against the same fixed partner keypair as the ecdh-* and session-d5-1 vectors.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "UPt2hJL60S2cHeiRN0Nh8JGZ2QyrZB7-rI6NtzyVPGWuLJNwxTPgpryc5FepysSsGMMfDOr_DfIepMPA-ap5A_bt-y2Vg3rvGd27LHaO3-jX9QXZJ8GpOp67zdE",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqzInTvCCx-LPrUChuxxz5BCfDnVy-CtMbg2PYQJ8sJzBvV_bVsPQLYpuUOIPWZIeWnJ6djY4B9h9WHv2ouh7XQ",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "OfuYmNlpbvJfwTCxvcxW4mZ0JtQhFv7M_C34bUO6XZw2F8G5HFotl3fN0fqmnS-MBaYrLtbE9PPpC0qH8lcnGnSrDRcEscizg_KbiwfKK8Ud-6rR1xMZOhgHGOm55RvE0V6oUmakzI7I0u0yQA0YEt76aD9ukI8pI_tdsT_bCul6kUGNYdk_mUuR-3-940T5p9DwALXMjj3GLyqNZQ8qfWRVml1SbEt1u822ZRcolF34RtbQ_AUqnPMx7lJSQmYs0VHYGOoAaPQALw0fPimlRgF8vxAncLhobGWjWm5SygdtO9QeyqAQtFnkwWUztIb5NkqalAI75Nr6rqWLisIyWsknsQfRIPMZU4opbUeU2dchjdHUSV4ZJQK0NB9llsjdJyyj8WS3HkVm6nHbR29Uy5aejbXYClD6MVdWJfkykFrxncRSclXQm30euZjwYatwKaY45SwIrS5DmaWe36OEVAvG4zNzOgLOcKrhSyAuiryt7W_6Y0aVfDnGP8R6n1-jRi1dpRbJmiGeHWJK1D7LICVyXXvmvg",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address",
+          "phone",
+          "email"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "new_phone": "+61412345678",
+        "new_email": "timothy.hooper@example.com",
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "known_names": [
+          "Tim Hooper",
+          "Timmy Hooper"
+        ]
+      }
+    },
+    {
+      "id": "session-multi-2",
+      "description": "D5 session envelope with NO new_address — a phone-only update. The case that breaks a decoder assuming new_address is always present. Receivers only ever get this if they have declared they accept phone updates (partners.accepted_update_types defaults to ['address']), so it cannot reach an integration that has not opted in. Generated by scripts/gen-d5-multi-vector.ts.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "Z0J58d_zOELolKn9RKpS2ZhnGfROFYXAuo8sqtjGTWW-cIAPGcqLK0pZZ4fPygpIGL7nV9iTnJO0_ge54YOstfxQNU-_v5uL49zHJqH61H35UNL1YNd93EuK1eQ",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDz4shIZl2scAoAobkfYcvxORiJyPdJZVsj70KqMvpFARiFIarMj8eSeyq1FjAu9d6zrb6kWhJjCVXU8cF74Jlw",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "cdIBjyYPLq88RKzir5xxJUf2aQB0_78qMO--qPYdXjFh_aqp2W3t9pzv2acvgnByHJEdB2o1YTvpFOkVQVk5nsiF1PAEbXIW0JqEAnyZgR6TOBpaiQEDxWnR7grj10m30XeQ990dLrYLIIXdmxSGoPXY_HUbg9hbmMfGo3NZsheB5G-JvOA8cyp1QAzRNT1n_EMdWwq-JjAZ-6quAZh_WhcOGLVwL0dx8UU7d8Je1TM42rt7qsO6Hf_g-EQh3o98fHcdhA",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "phone"
+        ],
+        "new_phone": "+61412345678",
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210"
+      }
+    }
+  ],
+  "session_rsa": [
+    {
+      "id": "session-rsa-1",
+      "description": "D5 session envelope wrapped with RSA-OAEP-256 (for partners whose KMS/HSM key is RSA, not EC). decryptSession recovers SK_n by RSA-OAEP-SHA256-decrypting wrapped_key directly with the partner RSA private key (no epk, no HKDF — RSA key transport), then AES-256-GCM-decrypts session_envelope = base64url(iv[12] || ciphertext+tag). RSA-OAEP ciphertext is randomised, so wrapped_key is a captured snapshot; it decrypts to the SK that opens this envelope. Generated + round-trip-verified against packages/crypto/src/index.ts (encryptSessionForPartner / decryptSession).",
+      "algorithm": "RSA-OAEP-256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC3qTK+W/jhussNEbPp1uNqwpSB2ptazlFupYI8jtTnfRazMZTjXoMZ/W9MJHQHVyARCY1kRFsod/XXIkkZE2S48o7ozW95fsvW1x7WRyEAu3Y33t1RhDpN1wM48sv7cteZMaooA4DZh5ZEk2EvV+HN7Qa+Nz7q5/39lltt+yNjMXm9hSDV7joG2DaoJKa7U6nk7OBDdgmBrA5pqUFJUxPQlhAGQgSY511i8ZXEu6uEeT7K4KLiSCDwvBc9sYO9arKMS2vQZE9lIP6xIi+kGnp2cOj5btcdhQcEs3yr0mKGgslQ2N8Ybq3AdRnscd3Hwzi6zY+ccQpXsCfEWa4glR4bAgMBAAECggEABW3xYR96dwzQDW5bLb8blUYFZQeek0Dz+2aRhOh0uQZF01syUMU8rFowKsFRyxBK4CgyosSx4/+c8JCD4OW7CnJkuX4Dqd6ogOJDPFksbdQlbxuZlhfWuDZQUwpvALlaC9oKg/O2S3f9s0jSGWJu0MbzsenPdXTNJmQfwo7A+zqBnG+HiL25IgP/2QvPBCTXLs1pggM57CGgimEF/MB3O6rQsEkzHxgvP7ddohbIFJVWvYzblFm21OIRtNV1DUw4304yIxlp1qgZttAUePLAgVR2xDj7onUOTFrfyNVw0e7TCjr9YUQ3hvhrmJX2m4myPiyBXzEEOhQdKi7bas2wXQKBgQDhI0dDQTbaiAGYwpkNXz1ERDZpQZ7TwESZ8IobR+Abp53BYSynTvVxvibrjNqJjxwuujSDfS5wDxxfW3UV1LINC3vPaqVTUoN4ikCd67K81AYkdiMDbYlyMSZdgblS5QjVMFv1B1NG2w0QVMFwtcuFLPHBx65CnSqsJIgeLOLhdQKBgQDQ1mENZAfdCgzOINJf8fRnf5eJE0zAWyKPUUVCnslopBgt44gFKBHOsXGXb1M76gPelAErLz95hsuQ5kedNuUZpjsj2ARst1UR+5GK0bkkJWRWbOSdPRpIKBkuuW29BRqHxAaXfBZTDkTfUnujurJ/K+kRkC0fjvXcdyP92kb/TwKBgQCEKJhhk3umxqXhTYJYxiqJ01z5ZqrcdIYQs5Hut7+HnFpPtUJoKEKOdWgVZ8a1b0vE5kuDUE2dPFGUbHSLzyKB49bXCCxqgAprDQUnbr+qdu/wIWUmUvuXC+EQjOEEFyybMNsaOCWbd2TwzEANcLo6wApejV/u/KGbEYrR49l/LQKBgHWuyQQlwXSjDDJANqzQiPyl3vvkv1SKRsBieNgg6Lip9+IsHONjAB3symke19Wkese7uajfODLAbghabDLA03uPvDXnrh6hdTPsAskqg91FoPQ+6tlcrGnLBt3Yqmlg7eFh6qEE0QO+v7rlHT1XoOyfDvjRuUvWYN/613JexbFrAoGBANivMgrG8hB5xNarP3pKdBjsUnSiVBRrOf4lo/2cCRsxQn+jblS9JmCWvlHwGilht3jakZ4cexToih71ZA7mW0P55zUSSRJ077kT2A8Di+/W6JsgBjnyL0QfLZpXddFNTySICJRD0sUOLUv+7tnFbhMx6YP5RdP8Sjen0DYsWlLa",
+      "partner_public_key_spki_b64": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt6kyvlv44brLDRGz6dbjasKUgdqbWs5RbqWCPI7U530WszGU416DGf1vTCR0B1cgEQmNZERbKHf11yJJGRNkuPKO6M1veX7L1tce1kchALt2N97dUYQ6TdcDOPLL+3LXmTGqKAOA2YeWRJNhL1fhze0Gvjc+6uf9/ZZbbfsjYzF5vYUg1e46Btg2qCSmu1Op5OzgQ3YJgawOaalBSVMT0JYQBkIEmOddYvGVxLurhHk+yuCi4kgg8LwXPbGDvWqyjEtr0GRPZSD+sSIvpBp6dnDo+W7XHYUHBLN8q9JihoLJUNjfGG6twHUZ7HHdx8M4us2PnHEKV7AnxFmuIJUeGwIDAQAB",
+      "session_key_share": {
+        "key_id": "99999999-8888-7777-6666-555555555555",
+        "wrapped_key": "c1MShT_QgPtEJK_6sLrSPM4_Ro9bqVs9c3ukqggUuRJ-f1qYh1Azw4_n8COA4Tr6Pf1Y5cDPEO2kx9leYNKUh2wbDlQlGVy5PNO6LB99I9A8AmRn8ri5k8tmFYfwj-vD42jb1TsZiYD6K8DR9g0ckJtdUHECCuqeBvKqSbb9NrB6HQpbXbYQEMRBUuY-vI8xmQ8Fh6XSjSYwclvA0Y23_p2N7xOzyLxfDrn4rEN7wP1oaBihEVRptNcBaS4afcfbw_1EtnwA2Nb3NK2ap4CCW1oZIyPE-06B70L9TGsPgQHSSWLKjiXlaHEmrGuTtEa60e74RwaFw9qKgfRAM_WABQ",
+        "alg": "RSA-OAEP-256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "3W_ruqp0HElvzkkHi46TLmn4-7rZDVbjM0qvh5R3bfy7njdgW5Oy-DgIuGGu6AOgWijjmZtPHiczBIuKJWYaYNsoCC3CAQmU0_zBfO8OsGMNMlD8aMuvXgpfMpf7rqDy_BYQU-7wtW6JsxF50Ne4NJTY_h4C8TuiEkq4LB4XCdBZaf70mn2L731QcP5BBTtpHppevectzGG2Z4U6GXfJm9sIu8f-CtiW9k7-7f_CsUWYmz-_5AuZY7CmueaY30mPQQ7tjPxb61nqfJcPGZWhhJGJ5xTvj0xiucHutgJPCrNjdp17d6omSTnwKlYO6cbg8cpHydyMq1VVTlUvnRofsYhjq773Zggv7vKYno-n7mF5qBPrRVV8hYYH8KlT4f2bzHUMgZZC9A",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "known_names": [
+          "Tim Hooper",
+          "Timmy Hooper"
+        ]
+      }
+    }
+  ],
+  "blind_index": {
+    "description": "Per-partner blind-index matching (Phase 3). index = base64url_nopad( HMAC-SHA256( secret, \"oneaddress:bidx:<field>:<normalized>\" ) ), 32-byte digest untruncated (43 base64url chars). Normalization is part of the wire contract and MUST be identical across languages: all fields NFKC-normalize then trim; email -> lowercase; name -> lowercase + collapse internal whitespace runs to a single space; account_number -> remove ALL whitespace, preserve case. The customer block unions name + known_names, skips empty/whitespace-only values, and dedupes names by normalized form. Generated from packages/crypto/src/index.ts (computeBlindIndex / normalizeForBlindIndex / computeCustomerBlindIndex).",
+    "algorithm": "HMAC-SHA256 + base64url(no padding)",
+    "secret": "test-blind-index-secret-2026",
+    "single": [
+      {
+        "id": "bidx-email-1",
+        "field": "email",
+        "value": "  Jane.Doe@Example.COM ",
+        "normalized": "jane.doe@example.com",
+        "expected_index": "eQKnymgf-S5HQK46scdKLaH1eJQNirkRBT-9jHVU5Ko"
+      },
+      {
+        "id": "bidx-name-1",
+        "field": "name",
+        "value": "  Jane   Doe ",
+        "normalized": "jane doe",
+        "expected_index": "xvav4Rj2qINGWywOW_lgDUwJlBr0MzZ64EDKviEkBZo"
+      },
+      {
+        "id": "bidx-acct-1",
+        "field": "account_number",
+        "value": " ACME 123 456 ",
+        "normalized": "ACME123456",
+        "expected_index": "OmHS7-s7PDmnr5PJHdS4L4ubeHbVLXMtRCbNfTH6ZJY"
+      },
+      {
+        "id": "bidx-name-nfkc",
+        "field": "name",
+        "value": "Zoë  Müller",
+        "normalized": "zoë müller",
+        "expected_index": "UKaJjbr5cxgLDth_k_AR7iregEkjI-2_3gtveADc9ps"
+      }
+    ],
+    "customer": {
+      "id": "bidx-customer-1",
+      "description": "Full customer block. name 'Jane Doe' and known_name 'jane  doe' normalize identically -> one name index; '  ' is skipped; 'Janey Doe' is distinct. names order = [legal name, then known_names in order].",
+      "fields": {
+        "email": "jane.doe@example.com",
+        "account_number": "ACME-1",
+        "name": "Jane Doe",
+        "known_names": [
+          "Janey Doe",
+          "jane  doe",
+          "  "
+        ]
+      },
+      "expected": {
+        "email": "eQKnymgf-S5HQK46scdKLaH1eJQNirkRBT-9jHVU5Ko",
+        "account_number": "GZP5VXaay-aDcF0NXT4rsY8KPDW9toCDwlVr7hQhSF0",
+        "names": [
+          "xvav4Rj2qINGWywOW_lgDUwJlBr0MzZ64EDKviEkBZo",
+          "u0NIfQAvEMuPPfzwkyVhygc5P7bCHNBX3OWVYp8UaLQ"
+        ]
+      }
+    }
+  },
+  "session_pq": [
+    {
+      "id": "session-pq-1",
+      "description": "D5 session envelope wrapped with the post-quantum hybrid X-Wing KEM (ML-KEM-768 + X25519, per draft-connolly-cfrg-xwing-kem). decryptSession recovers SK_n by X-Wing-decapsulating the KEM ciphertext (carried in session_key_share.epk) with the partner 32-byte X-Wing secret, then HKDF-SHA256(shared_secret, salt, info=oneaddress:session-key-wrap:pq1:{partner_id}) -> AES-256-GCM-unwrap of wrapped_key = base64url(salt[32]||iv[12]||ct+tag). Then the UNCHANGED envelope decrypt. X-Wing keypair is deterministic from a fixed 32-byte seed; encapsulation is randomised so the share is a captured snapshot. Generated + round-trip-verified against packages/crypto/src/index.ts (encryptSessionForPartner / decryptSession).",
+      "algorithm": "MLKEM768X25519+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_xwing_seed_b64": "AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw=",
+      "partner_public_key_xwing_b64": "+DtV9spNaGeBQuYVhFlLlXwEwhwnIIGzSkFj0by6gqI+9IOzvKAvoRJMABWLpAbJcWNadAGVYdDAJBNzbuAIGrJCvIs4ovxFJeytz5QzzRYNg2J/xTZuZ6OugrZaOqC3G2TJ4iittumm2ytICxu8peEXyMpwQXfEV7xMzgGn9owC7+d3ORK2EUGBNyCznUEjHcVQy5YZDKVqWcW8PMUckmd6o4qxNDQaSDS3wHsdKxAC04M4XmR4SVFFd4J5jgqmUFwyJ2WSRsmjFnjANyitr7QssbIDpmI+D8mDAZLLHUsJgiUQoNTARDq97CEuj9G7VxCrgOc5KzSu4Fw5yfxdtCGhqNIMkYRKkSwcIQnPkeQIzRELP/cpTbu6mXGGUtqshGhRfQWXJKyGTPNzNCaScYgFg+dfJ5sd6OuDpjV0hMsgFuQPa6SJgLB74DGuetydKkdDFyexzsEAZUY/yKtr9wY9mbU1l3qX1qJEsnku6vumdzgVxyh+pia2uMS2pUNr3bwTaMhyCuIGKGQJQ7myPVI1dZMfAzK8sjoahZUKEJBS0wAOz6yLXaCC4uorMvhbXqJgmputdrRGJzm4srus3SsbFRK9v6Q/tZev4xaDwWmxDlmknQW4ohZ0z1SjYvcjgTRVcjaIXtt9McaJY3jOP7GrSaU5RzUffdcKK2KITYdoeLFJXVuKOBUoEAQXUQkDpBoQIUCBLkuwRFxLT1KFgFJKvKrHbZB0IgkSWQaffuRlbWkp9xBHsMaiCCwTy/NeswRLpysB31xEqNlxy0SeRzohEZSw18ytEGZCzBk/kZZfSYm62TBW0LgDpTZg0BCwYjYJFCi8P+dVi/F7k1F5PFYRJ3clcbI3FzB2rHSnz6SLkfd8fWsO/lAel0F8XbRvE/xunetL95Y+U/rHpUkVERpFIra85KtcgmRLWejC/VUfOikD0yWZ4bVf3RI2tJqg/EuJ+vd5CfKOMQqscbhkxBUl7+s6J6ZLz9NosBV5SSMCUfEeZlhZG/hXnIJ7KAgjd8ZK9ctptrloayIh4aNtvUVo7QtHWmy6T2UICDRS/bZwhKFC0vyN7SxPlzJ+kEmi2ISbjphenfgadjhZm5QyWRkiiooXowW8rwalhOkTguaSkTOLSrNyiIxBUtgpdhiZAsx2sNar8UpVDvKWB5VoGCqSh7rAYAyKz5lIkdiQM0ihsty6aZEL27XJDChNTQOg6vauFTi7KxsBehCbUtUK5EdU56I92QR9sceidIyvAnm/k8ZWJuSp0XQ0IVgwSFpYeOidQNW43efM16Fo+vskAZeFoiUvagVLRpYNTPI14emHEGOl+rxop/uSmDCKBvc2xZd19fWDYawXz8GCKCDFUfdSFxGl2CAtNmR5LvdtYSO23KKA4dtOqrEdQdwenpMrteGYkiugO2dn1VaX1uxcmqBp5pcW85rKmsxxltQABCmBfZMzM9EZ4xClHfea14yLj5cFL4k2GJa7zwWKw0hZTkEEjMmbG9Ud1QqVMDFWaZxqVVh6wrd/qsjHMgt5e8wgANZAYGDPP1Hm6B9CpZBiovoFHmvm2oWKFeI8Qr+O6LrLpj6uAYyZHKGbNsaA9QzTPX5emI/QkzUYA/jdjxibNQ==",
+      "session_key_share": {
+        "key_id": "cafe1234-5678-9abc-def0-112233445566",
+        "wrapped_key": "_85nsYTCb_YqFneRHTFqE32i90b-RSVOlKwBtrDrtWgrnTZZ26qdSzY_qk7k2ZxK4Pyzjdl6PK2GkFLYxabaRAgiIlVCqPCi9BU4vEd310vkkxE8n_YbXU1cDjo",
+        "epk": "b6NL_QdHhLO1tI_FxpmqrllxF-yw_WTsr_Rdxr2bN5s2QldWkALOlm3c_5tDBM8GHj0Vqda_mJ3k7__zlNoJocCLvvQ2Uaz87Jj7eo3b0KvutFiemiuterdqWs3fywg52vp1gWfFs9WvrzDYd0PzXtdoiz4TR9kBPcWFMssI-ZAUwXye7k5SkEL54ahf4FA_i-nelojN_bc_tu2-0azOgDOBQaKfWXX13IisL3squLh0iI3C1LDVU7bFTD0MCr1Qx3GGKtTt1U5We-JnVd-O5YaJapfvqCG7ZeULGdQZW9v1pNjmSzlORYY1Jyk9F1iDr-ATumtNlkSyyZZpO2FTIoc8XIcBFdCY7BlCqSj9RDxyM8a8GFjW27KW6bTL7kMTzyAc2YLSQxQjW3YBkmmPhJ5d9eIo-zeyiVaIGmfS__YjlGUVGOB5eqCaAYemop444JvcBGuDDGw4gs_sOZpHP1R9MoDWMvUbP0qP75NpUuX4Ft3v46v8UBtTgvvDWVzkggb3VhcjKt53D3a5iKZ4cvuEojhv0j4w7uEVDqcN67C31UbLSCjPlAmEutWYBrk6gbADmq4ShXFdJ_YMp1jSHZMfDcrCDbzqWUiPHK8i-MLqMocs6hfFVDWEjFX91f6-bCSOdkqV2oludBrc5mDoPwOVlaSjhOXwjZmg8W6slze1OJLQzy1A_LNSTuFf88VLQ82FLuFMMSSBG0cdcsXRJLi7yb_He2BbUcy8YNblEwZ-_VTTmFAbW0BDMRXDNDsGtWTT30KkjMow8x78SlCARiuQq1jBl-ktd055Bs0tcwh0P1p5mwXJ4p727FmGl2UXlezS7607iIv2OMauZ8WC4nhFx1s6cL5K_5RDeFCw0KyMb-iS6Btf6rJy4LG7fiyLsmtWVDcrdWq6W5G789CsHOc_iTKhAMaPLDdlgHztKrjTbM7hFFCV88kAmWXFzM6ZLjZKL5mHD9dLZSvuiYbdU9VL8a98eVFz6ziS-S5jmyLQ2Yt1My5sCe2eZIgJgR-s1XyvwmrCgwu_fMvWQ0LRktRiVrkowzEEBE6qAVzGQwTSU1y2SuKp__bWCoWQFvsCBL_EywJTylqMsTRoM9V7h9JqoBeYxFL2yVjGf7rLjsU1f07fWtDM0YaCYPhucKvzxPlJB40ZDQOkB2p-G1hm_38kdfSH_sIvnBktGPEWSkESOXROKk418VR1ja9JxuCV40TGlg-WHn247al_D76m-mWi7v69591DCxeblZemHQ5heUlwniKV_g6Td2KcZSH8iFcXSaejWnkkL4iAqQVokpZJN4IB7MJtfAmXFDHfx1rgzsSVPEi9S5iDDORqmhuygs5H4rBNrKnzt848HOz5xA3JmoI-kZJqgDQtWjWLatBkbN-QwSSFxwx6iSoSV-3HXCal61cQ_bHJLyx5dfbUH_p693A8UgCUc1pyp0TkEy5-yeqs86KTyJB-vhwZQ0Z_ZRLcTOzB_Qilp5mTpMN3XA",
+        "alg": "MLKEM768X25519+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "_dUP5zsWqt50GXO4cMVrMTaAjgMjUyb6G6rvRmGe3SLVlWP3uvx5y0Dat2_5CJFosNWc_lU6sYS-VC-D8eHfokNDzn-wzA5ertgQNb7GY60q7m_aU5gWvZBJHZifbGKGyC4F0k5pdRqSM-Q7NBj0ZbDFVxC8gklKWMz30h3lR_cH8_FzRWsCHrioO8n5lPWNDCVRgeM9Ol-YaJ4xlKySuk3J_uQnmNbVLDOHxwn7_ZmE0-ngXFGBuv0FOaU6nQIagnwfJWA0WskJmcT1f8bx1-rtL5_zrpBugDjnD7xllr3xxY4_axMl27jj07Jvd2C6LFp_HBuSTAVBhd3gltSSbtgcz7XdWux6YIm_PElSAKBnpcuTh88mLx_q0qxs-ybSynnD4XYpiQ",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "known_names": [
+          "Tim Hooper",
+          "Timmy Hooper"
+        ]
+      }
+    }
+  ]
+}
