@@ -55,8 +55,20 @@ type OneAddressD5LOA struct {
 	OneAddressACN       string `json:"oneaddress_acn"`
 	OneAddressSignature string `json:"oneaddress_signature"`
 	// SignatureAlgorithm is "ECDSA-P256" (verifiable) or "HMAC-SHA256"
-	// (deprecated — partners cannot verify).
+	// (deprecated: partners cannot verify). It covers both versions.
 	SignatureAlgorithm string `json:"signature_algorithm"`
+
+	// Version 2 (24 Oct 2026), nil on an LOA signed before it. Pointers so that
+	// absent and empty can be told apart: a v2 signature beside a missing
+	// partner_id is malformed, not v1. See CheckLoaV2.
+	PartnerID             *string `json:"partner_id,omitempty"`
+	EnvelopeSHA256        *string `json:"envelope_sha256,omitempty"`
+	OneAddressSignatureV2 *string `json:"oneaddress_signature_v2,omitempty"`
+	// ConsumerTypedAliases are names the consumer TYPED, signed apart from the
+	// verified ConsumerName so the two cannot be mistaken for each other. At
+	// most LoaMaxTypedAliases; nil on a v2 LOA is malformed. Read them through
+	// TypedAliasesOf, which re-applies the shared alias rule.
+	ConsumerTypedAliases *[]string `json:"consumer_typed_aliases,omitempty"`
 }
 
 // CanonicalD5LoaForm is the exact string OneAddress signs for a D5 LOA — it must

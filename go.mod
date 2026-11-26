@@ -1,6 +1,6 @@
 module github.com/OneAddress-AU/oneaddress-go-sdk
 
-go 1.25.0
+go 1.26.0
 
 // Pinned past go1.25.0's own stdlib CVEs (govulncheck GO-2025-4011
 // encoding/asn1, GO-2025-4007 crypto/x509 - both reachable via this
@@ -23,7 +23,15 @@ go 1.25.0
 // that fails on a docs-only push is far more likely to be a newly
 // published advisory than anything the push did - read the job output
 // before assuming flakiness.
-toolchain go1.25.13
+//
+// FOURTH, 24 Oct 2026: the 1.25 line stopped receiving fixes. GO-2026-6809
+// (crypto/x509, the same decrypt path) and nine net/http, net/textproto and
+// crypto/tls advisories, the latter reachable once the SDK began fetching
+// OneAddress's LOA key itself, are fixed only in go1.26.9 and go1.26.10.
+//
+// FIFTH, 13 Nov 2026: GO-2026-6859, a net/http MaxBytesReader header race
+// that can crash an HTTP/1 server, reachable from this SDK. Fixed in go1.26.11.
+toolchain go1.26.11
 
 // x/crypto is held at >= v0.52.0: v0.45.0 carried thirteen advisories, seven of
 // them CRITICAL (GHSA-5cgq-3rg8-m6cv, -89gr-r52h-f8rx, -f5wc-c3c7-36mc,
@@ -37,11 +45,11 @@ toolchain go1.25.13
 // vulnerabilities in code we call. Do not chase it; the CI go-sdk job runs
 // govulncheck precisely so the distinction between "required" and "called"
 // stays measured rather than argued.
-require golang.org/x/crypto v0.52.0
+require golang.org/x/crypto v0.58.0
 
-require golang.org/x/text v0.40.0
+require golang.org/x/text v0.43.0
 
 require (
-	github.com/cloudflare/circl v1.6.4
-	golang.org/x/sys v0.45.0 // indirect
+	github.com/cloudflare/circl v1.6.5
+	golang.org/x/sys v0.49.0 // indirect
 )

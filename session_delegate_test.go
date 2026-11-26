@@ -294,7 +294,7 @@ func TestHandlerWithPrivateKeyOperations(t *testing.T) {
 		h := NewHandler(tvSecret, "", func(e UpdateEvent) error {
 			got = e
 			return nil
-		}).WithPrivateKeyOperations(d)
+		}).WithRequireLoa(false).WithPrivateKeyOperations(d)
 		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-ops-1")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["ok"] != true {
@@ -319,7 +319,7 @@ func TestHandlerWithPrivateKeyOperations(t *testing.T) {
 			"address_encrypted":  map[string]any{"ciphertext": "AA", "iv": "AA", "ephemeralPublicKey": "AA"},
 		})
 		bodyStr := string(body)
-		h := NewHandler(tvSecret, "", func(UpdateEvent) error { return nil }).
+		h := NewHandler(tvSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithPrivateKeyOperations(nameOnly{})
 		_, headers := signAndHeaders(tvSecret, bodyStr, "legacy-ops-1")
 		status, resp := h.Handle(bodyStr, headers)

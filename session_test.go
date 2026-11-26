@@ -124,7 +124,7 @@ func TestHandleAccountVerify(t *testing.T) {
 
 	t.Run("invokes callback and returns status", func(t *testing.T) {
 		var got AccountVerifyEvent
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithAccountVerify(func(e AccountVerifyEvent) (map[string]any, error) {
 				got = e
 				return map[string]any{"status": "match"}, nil
@@ -149,7 +149,7 @@ func TestHandleAccountVerify(t *testing.T) {
 	})
 
 	t.Run("skipped when no callback", func(t *testing.T) {
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil })
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 		_, headers := signAndHeaders(tvSecret, bodyStr, "av-2")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["skipped"] != true {
@@ -201,7 +201,7 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(e UpdateEvent) error {
 			got = e
 			return nil
-		})
+		}).WithRequireLoa(false)
 		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-1")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["ok"] != true {
@@ -230,7 +230,7 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(e UpdateEvent) error {
 			got = e
 			return nil
-		})
+		}).WithRequireLoa(false)
 		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-2")
 		status, _ := h.Handle(bodyStr, headers)
 		if status != 200 {
@@ -265,7 +265,7 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error {
 			called = true
 			return nil
-		})
+		}).WithRequireLoa(false)
 		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-3")
 		// S-M2: a decrypt failure must return 500 (retryable) so a transient
 		// fault isn't turned into permanent non-delivery — unified with the
@@ -293,7 +293,7 @@ func TestHandleIdempotency(t *testing.T) {
 	bodyStr := string(body)
 	calls := 0
 	store := &memStore{seen: map[string]bool{}}
-	h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).
+	h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 		WithAccountVerify(func(AccountVerifyEvent) (map[string]any, error) {
 			calls++
 			return map[string]any{"status": "match"}, nil

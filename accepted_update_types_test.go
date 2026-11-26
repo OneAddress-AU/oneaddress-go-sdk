@@ -109,7 +109,7 @@ func TestAcceptedUpdateTypes_PhoneOnlyRefusedByAddressOnlyReceiver(t *testing.T)
 	v := loadMultiVectors(t)
 	calls := 0
 	store := &autMemStore{seen: map[string]bool{}}
-	h := NewHandler(autSecret, autKey(t, v, "session-multi-2"), func(UpdateEvent) error { calls++; return nil }).
+	h := NewHandler(autSecret, autKey(t, v, "session-multi-2"), func(UpdateEvent) error { calls++; return nil }).WithRequireLoa(false).
 		WithIdempotencyStore(store)
 
 	body, headers := autSigned(t, v, "session-multi-2", "contact.updated")
@@ -140,7 +140,7 @@ func TestAcceptedUpdateTypes_PhoneOnlyDeliveredToReceiverThatDeclaredPhone(t *te
 	v := loadMultiVectors(t)
 	var seen []UpdateEvent
 	store := &autMemStore{seen: map[string]bool{}}
-	h := NewHandler(autSecret, autKey(t, v, "session-multi-2"), func(e UpdateEvent) error { seen = append(seen, e); return nil }).
+	h := NewHandler(autSecret, autKey(t, v, "session-multi-2"), func(e UpdateEvent) error { seen = append(seen, e); return nil }).WithRequireLoa(false).
 		WithAcceptedUpdateTypes("phone").
 		WithIdempotencyStore(store)
 
@@ -179,7 +179,7 @@ func TestAcceptedUpdateTypes_PhoneOnlyDeliveredToReceiverThatDeclaredPhone(t *te
 
 func TestAcceptedUpdateTypes_AllThreeKindsRefusedByAddressOnlyReceiver(t *testing.T) {
 	v := loadMultiVectors(t)
-	h := NewHandler(autSecret, autKey(t, v, "session-multi-1"), func(UpdateEvent) error { return nil })
+	h := NewHandler(autSecret, autKey(t, v, "session-multi-1"), func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 
 	body, headers := autSigned(t, v, "session-multi-1", "address.updated")
 	status, resp := h.Handle(body, headers)
@@ -195,7 +195,7 @@ func TestAcceptedUpdateTypes_AllThreeKindsRefusedByAddressOnlyReceiver(t *testin
 func TestAcceptedUpdateTypes_AllThreeKindsDeliveredWhenAllDeclared(t *testing.T) {
 	v := loadMultiVectors(t)
 	var got *UpdateEvent
-	h := NewHandler(autSecret, autKey(t, v, "session-multi-1"), func(e UpdateEvent) error { got = &e; return nil }).
+	h := NewHandler(autSecret, autKey(t, v, "session-multi-1"), func(e UpdateEvent) error { got = &e; return nil }).WithRequireLoa(false).
 		WithAcceptedUpdateTypes("phone", "email")
 
 	body, headers := autSigned(t, v, "session-multi-1", "address.updated")
@@ -219,7 +219,7 @@ func TestAcceptedUpdateTypes_AllThreeKindsDeliveredWhenAllDeclared(t *testing.T)
 }
 
 func TestAcceptedUpdateTypes_DeclarationRidesEveryAuthenticatedAck(t *testing.T) {
-	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithAcceptedUpdateTypes("email")
+	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).WithAcceptedUpdateTypes("email")
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	body := `{"event":"something.else"}`
 	status, resp := h.Handle(body, map[string]string{
@@ -235,7 +235,7 @@ func TestAcceptedUpdateTypes_DeclarationRidesEveryAuthenticatedAck(t *testing.T)
 }
 
 func TestAcceptedUpdateTypes_WithheldFromAnUnsignedCaller(t *testing.T) {
-	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil })
+	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	status, resp := h.Handle(`{"event":"address.updated"}`, map[string]string{
 		"X-OneAddress-Timestamp": ts,
@@ -250,19 +250,19 @@ func TestAcceptedUpdateTypes_WithheldFromAnUnsignedCaller(t *testing.T) {
 }
 
 func TestAcceptedUpdateTypes_Normalised(t *testing.T) {
-	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).
+	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 		WithAcceptedUpdateTypes("email", "bogus", "email", "phone")
 	if got := h.declaredKinds(); !equalKinds(got, []string{"address", "phone", "email"}) {
 		t.Errorf("declaredKinds = %v, want canonical [address phone email]", got)
 	}
-	h2 := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithAcceptedUpdateTypes()
+	h2 := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).WithAcceptedUpdateTypes()
 	if got := h2.declaredKinds(); !equalKinds(got, []string{"address"}) {
 		t.Errorf("an empty declaration is address-only, got %v", got)
 	}
 }
 
 func TestAcceptedUpdateTypes_ContactUpdatedWithoutEnvelopeIs400(t *testing.T) {
-	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithAcceptedUpdateTypes("phone")
+	h := NewHandler(autSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).WithAcceptedUpdateTypes("phone")
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	body := `{"event":"contact.updated","partner_id":"p"}`
 	status, resp := h.Handle(body, map[string]string{

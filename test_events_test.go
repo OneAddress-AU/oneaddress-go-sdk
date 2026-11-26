@@ -37,7 +37,7 @@ type testRecorder struct {
 }
 
 func (r *testRecorder) handler(key string, withTest bool) *Handler {
-	h := NewHandler(tvSecret, key, func(UpdateEvent) error { r.updates++; return nil })
+	h := NewHandler(tvSecret, key, func(UpdateEvent) error { r.updates++; return nil }).WithRequireLoa(false)
 	if withTest {
 		h.WithTest(func(e TestEvent) error { r.tests = append(r.tests, e); return nil })
 	}

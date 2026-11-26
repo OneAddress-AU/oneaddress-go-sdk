@@ -291,5 +291,1408 @@
         ]
       }
     }
+  ],
+  "loa_v2": {
+    "description": "LOA version 2 (24 Oct 2026). canonical = \"<len>:oneaddress-loa/2\\n\" then \"<len>:<value>\\n\" for consumer_name, authorisation_date, scope, update_uid, partner_id, envelope_sha256, then the number of consumer_typed_aliases in decimal, then each alias, where <len> is the UTF-8 byte length in decimal. A field containing U+0000-U+001F or U+007F is refused, and so is an alias list that is not a list or has more than 3 entries. envelope_sha256 = lowercase hex SHA-256 over the UTF-8 bytes of session_envelope exactly as received, or for a legacy address_encrypted object over the same length-prefixed encoding of [\"oneaddress-legacy-envelope/1\", ephemeralPublicKey, iv, ciphertext, hkdfSalt or \"\"]. Signature: ECDSA P-256 SHA-256, IEEE P1363 (r||s) hex, under the same LOA key as v1. Name normalisation: NFKD, remove general category M, lowercase, map U+03C2 to U+03C3, split on ASCII whitespace, join with one space. First name = first token, surname = last token. An alias is acceptable when its surname equals the verified surname, or its first name equals the verified first name, or one first name is a prefix of the other and the shorter has at least 3 code points; both names empty-checked. accepted aliases = strings only, encodable, not the verified name, deduplicated by normalised form, acceptable, then the first 3 (filter before cap). Cases check in this order: malformed, signature, partner, update, envelope, verified name; then the SDK keeps accepted(consumer_name, consumer_typed_aliases) as the typed aliases and ignores the envelope known names. update_id is the signed body's value: a number is compared as its integer decimal string, a string as is, absence never matches. The signing key below is a TEST key and signs nothing real.",
+    "signing_key": {
+      "private_key_pkcs8_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgsG7mA+P+CmjAUsWX\nzI3CkUCJAFa9zvrS+sMLvfW2qT2hRANCAARRN4j218vJR/KGE0eS4i1II41WBjdq\nFnluHOcKZ43mWn4iv8MJmBTmE9BTCAbBuqQ0iDH1ZGKfgMQnioNN26uA\n-----END PRIVATE KEY-----\n",
+      "public_key_spki_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUTeI9tfLyUfyhhNHkuItSCONVgY3\nahZ5bhznCmeN5lp+Ir/DCZgU5hPQUwgGwbqkNIgx9WRin4DEJ4qDTdurgA==\n-----END PUBLIC KEY-----\n"
+    },
+    "canonical": [
+      {
+        "id": "loa-v2-canonical-1",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        },
+        "canonical": "16:oneaddress-loa/2\n19:Timothy John Hooper\n24:2026-10-24T01:02:03.000Z\n34:Update residential address records\n4:4242\n36:11111111-1111-4111-8111-111111111111\n64:27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29\n1:0\n",
+        "signature_v2": "ac8cde2ae3787ee236c3d2e4b56fe9b9f3a2ef531f492e823ae475d987781bf37c0c51df18a345bde1358977c3117512edf64681bf2df772d88fe482b15084fc"
+      },
+      {
+        "id": "loa-v2-canonical-2",
+        "fields": {
+          "consumer_name": "Zoë Ng 李",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        },
+        "canonical": "16:oneaddress-loa/2\n11:Zoë Ng 李\n24:2026-10-24T01:02:03.000Z\n34:Update residential address records\n4:4242\n36:11111111-1111-4111-8111-111111111111\n64:27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29\n1:0\n",
+        "signature_v2": "c157c63e379706e56ed42b4fc4be44f2885ca77135522c2335c70828c4d3d3d0fadf24b3f14c135539b43ca7d9ef7b7b9a6c93cedf2236e626c4ddf8d7c74f64"
+      },
+      {
+        "id": "loa-v2-canonical-3",
+        "fields": {
+          "consumer_name": "A|B",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        },
+        "canonical": "16:oneaddress-loa/2\n3:A|B\n24:2026-10-24T01:02:03.000Z\n34:Update residential address records\n4:4242\n36:11111111-1111-4111-8111-111111111111\n64:27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29\n1:0\n",
+        "signature_v2": "60d9b6bb0cb937d25ba4293b34b712e393af318a504a2b71924f72e9f78b6e1f999141df19b98952bd81ed68eb9231e010d0f44f8f3372a52c9a42e2e331a1a1"
+      },
+      {
+        "id": "loa-v2-canonical-4",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ]
+        },
+        "canonical": "16:oneaddress-loa/2\n19:Timothy John Hooper\n24:2026-10-24T01:02:03.000Z\n34:Update residential address records\n4:4242\n36:11111111-1111-4111-8111-111111111111\n64:27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29\n1:2\n10:Tim Hooper\n9:Tim Smith\n",
+        "signature_v2": "5ba529305054a093204fb2524ad6f3e4ecd05d136f669b875007049cfea8f0249b06d14559f5d7082042d094afb7521afe81a2ece52da5f5df553d07b5da2c57"
+      }
+    ],
+    "canonical_refused": [
+      {
+        "id": "loa-v2-refuse-lf",
+        "field": "consumer_name",
+        "fields": {
+          "consumer_name": "Tim\n2:xx",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        }
+      },
+      {
+        "id": "loa-v2-refuse-nul",
+        "field": "scope",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "a\u0000b",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        }
+      },
+      {
+        "id": "loa-v2-refuse-del",
+        "field": "partner_id",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": []
+        }
+      },
+      {
+        "id": "loa-v2-refuse-alias-lf",
+        "field": "consumer_typed_aliases",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim\nHooper"
+          ]
+        }
+      },
+      {
+        "id": "loa-v2-refuse-alias-count",
+        "field": "consumer_typed_aliases",
+        "fields": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim A",
+            "Tim B",
+            "Tim C",
+            "Tim D"
+          ]
+        }
+      }
+    ],
+    "envelope_digest": [
+      {
+        "id": "loa-v2-digest-d5",
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "digest_input": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29"
+      },
+      {
+        "id": "loa-v2-digest-legacy",
+        "envelope": {
+          "ephemeralPublicKey": "BAAAepk",
+          "iv": "aXZpdml2aXZpdml2",
+          "ciphertext": "Y2lwaGVydGV4dA==",
+          "hkdfSalt": "c2FsdA=="
+        },
+        "digest_input": "28:oneaddress-legacy-envelope/1\n7:BAAAepk\n16:aXZpdml2aXZpdml2\n16:Y2lwaGVydGV4dA==\n8:c2FsdA==\n",
+        "sha256": "95536367b9e9bfc263d0d07573bf66339e4c08d7c958c7001a12eb0220d61681"
+      },
+      {
+        "id": "loa-v2-digest-legacy-nosalt",
+        "envelope": {
+          "ephemeralPublicKey": "BAAAepk",
+          "iv": "aXZpdml2aXZpdml2",
+          "ciphertext": "Y2lwaGVydGV4dA=="
+        },
+        "digest_input": "28:oneaddress-legacy-envelope/1\n7:BAAAepk\n16:aXZpdml2aXZpdml2\n16:Y2lwaGVydGV4dA==\n0:\n",
+        "sha256": "1e8241cb376eecc99ac8019dc4afaa49237c30829968bf338f37e728f51a6e64"
+      }
+    ],
+    "normalise": [
+      {
+        "input": "Timothy John Hooper",
+        "normalised": "timothy john hooper",
+        "first_name": "timothy",
+        "surname": "hooper"
+      },
+      {
+        "input": "  TIMOTHY   john\tHOOPER ",
+        "normalised": "timothy john hooper",
+        "first_name": "timothy",
+        "surname": "hooper"
+      },
+      {
+        "input": "Zoë Ng",
+        "normalised": "zoe ng",
+        "first_name": "zoe",
+        "surname": "ng"
+      },
+      {
+        "input": "Zoë NG",
+        "normalised": "zoe ng",
+        "first_name": "zoe",
+        "surname": "ng"
+      },
+      {
+        "input": "José María",
+        "normalised": "jose maria",
+        "first_name": "jose",
+        "surname": "maria"
+      },
+      {
+        "input": "ΟΔΥΣΣΕΥΣ",
+        "normalised": "οδυσσευσ",
+        "first_name": "οδυσσευσ",
+        "surname": "οδυσσευσ"
+      },
+      {
+        "input": "οδυσσευς",
+        "normalised": "οδυσσευσ",
+        "first_name": "οδυσσευσ",
+        "surname": "οδυσσευσ"
+      },
+      {
+        "input": "İstanbul Kaya",
+        "normalised": "istanbul kaya",
+        "first_name": "istanbul",
+        "surname": "kaya"
+      },
+      {
+        "input": "O'Brien",
+        "normalised": "o'brien",
+        "first_name": "o'brien",
+        "surname": "o'brien"
+      },
+      {
+        "input": "ﬁnn 　Smith",
+        "normalised": "finn smith",
+        "first_name": "finn",
+        "surname": "smith"
+      },
+      {
+        "input": "",
+        "normalised": "",
+        "first_name": "",
+        "surname": ""
+      },
+      {
+        "input": "   ",
+        "normalised": "",
+        "first_name": "",
+        "surname": ""
+      }
+    ],
+    "names_match": [
+      {
+        "a": "Timothy John Hooper",
+        "b": "timothy john hooper",
+        "match": true
+      },
+      {
+        "a": "Zoë Ng",
+        "b": "Zoë NG",
+        "match": true
+      },
+      {
+        "a": "Timothy John Hooper",
+        "b": "Tim Hooper",
+        "match": false
+      },
+      {
+        "a": "Timothy John Hooper",
+        "b": "Timothy Hooper",
+        "match": false
+      },
+      {
+        "a": "O'Brien Kelly",
+        "b": "OBrien Kelly",
+        "match": false
+      },
+      {
+        "a": "",
+        "b": "",
+        "match": false
+      },
+      {
+        "a": "Jane Citizen",
+        "b": "Jane  Citizen",
+        "match": true
+      }
+    ],
+    "alias_rule": [
+      {
+        "id": "alias-married-surname",
+        "verified_name": "Jane Citizen",
+        "alias": "Jane Doe",
+        "acceptable": true
+      },
+      {
+        "id": "alias-short-new-surname",
+        "verified_name": "Timothy John Hooper",
+        "alias": "Tim Smith",
+        "acceptable": true
+      },
+      {
+        "id": "alias-same-surname",
+        "verified_name": "Timothy John Hooper",
+        "alias": "T. Hooper",
+        "acceptable": false
+      },
+      {
+        "id": "alias-long-form",
+        "verified_name": "Tim Hooper",
+        "alias": "Timothy Smith",
+        "acceptable": true
+      },
+      {
+        "id": "alias-different-person",
+        "verified_name": "Jane Citizen",
+        "alias": "Robert Smith",
+        "acceptable": false
+      },
+      {
+        "id": "alias-two-letter-short",
+        "verified_name": "Alexander Brown",
+        "alias": "Al Smith",
+        "acceptable": false
+      },
+      {
+        "id": "alias-two-letter-same-sn",
+        "verified_name": "Alexander Brown",
+        "alias": "Al Brown",
+        "acceptable": false
+      },
+      {
+        "id": "alias-two-letter-equal-first",
+        "verified_name": "Al Brown",
+        "alias": "Al Smith",
+        "acceptable": true
+      },
+      {
+        "id": "alias-three-letter-short",
+        "verified_name": "Alexander Brown",
+        "alias": "Ale Smith",
+        "acceptable": true
+      },
+      {
+        "id": "alias-single-word-short",
+        "verified_name": "Timothy John Hooper",
+        "alias": "Tim",
+        "acceptable": true
+      },
+      {
+        "id": "alias-relative-same-surname",
+        "verified_name": "Timothy John Hooper",
+        "alias": "Robert Hooper",
+        "acceptable": false
+      },
+      {
+        "id": "alias-not-a-prefix",
+        "verified_name": "Timothy John Hooper",
+        "alias": "Tom Smith",
+        "acceptable": false
+      },
+      {
+        "id": "alias-diacritics",
+        "verified_name": "Zoë Ng",
+        "alias": "Zoe Smith",
+        "acceptable": true
+      },
+      {
+        "id": "alias-empty-verified",
+        "verified_name": "",
+        "alias": "Anyone",
+        "acceptable": false
+      },
+      {
+        "id": "alias-two-letters-multibyte",
+        "verified_name": "Γιάννης Παπαδόπουλος",
+        "alias": "Γι Σμιθ",
+        "acceptable": false
+      },
+      {
+        "id": "alias-three-letters-multibyte",
+        "verified_name": "Γιάννης Παπαδόπουλος",
+        "alias": "Γιά Σμιθ",
+        "acceptable": true
+      },
+      {
+        "id": "alias-two-letters-astral",
+        "verified_name": "𠀀𠀁𠀂 Lee",
+        "alias": "𠀀𠀁 Smith",
+        "acceptable": false
+      }
+    ],
+    "alias_lists": [
+      {
+        "id": "aliases-fourth-dropped",
+        "verified_name": "Timothy John Hooper",
+        "aliases": [
+          "Tim Hooper",
+          "Tim Smith",
+          "Tim Jones",
+          "Timothy Brown"
+        ],
+        "accepted": [
+          "Tim Hooper",
+          "Tim Smith",
+          "Tim Jones"
+        ]
+      },
+      {
+        "id": "aliases-refused-takes-no-slot",
+        "verified_name": "Timothy John Hooper",
+        "aliases": [
+          "Robert Smith",
+          "Tim Hooper",
+          "Jane Citizen",
+          "Tim Smith",
+          "Tim Jones",
+          "Timothy Brown"
+        ],
+        "accepted": [
+          "Tim Hooper",
+          "Tim Smith",
+          "Tim Jones"
+        ]
+      },
+      {
+        "id": "aliases-dedupe-and-self",
+        "verified_name": "Timothy John Hooper",
+        "aliases": [
+          "timothy  JOHN hooper",
+          "Tim Hooper",
+          "TIM HOOPER",
+          3,
+          null,
+          "Tim Smith"
+        ],
+        "accepted": [
+          "Tim Hooper",
+          "Tim Smith"
+        ]
+      },
+      {
+        "id": "aliases-control-char-dropped",
+        "verified_name": "Timothy John Hooper",
+        "aliases": [
+          "Tim\nHooper",
+          "Tim Smith"
+        ],
+        "accepted": [
+          "Tim Smith"
+        ]
+      },
+      {
+        "id": "aliases-married",
+        "verified_name": "Jane Citizen",
+        "aliases": [
+          "Jane Doe",
+          "J Citizen",
+          "Robert Smith"
+        ],
+        "accepted": [
+          "Jane Doe"
+        ]
+      },
+      {
+        "id": "aliases-none",
+        "verified_name": "Timothy John Hooper",
+        "aliases": [],
+        "accepted": []
+      }
+    ],
+    "cases": [
+      {
+        "id": "loa-v2-case-ok",
+        "description": "All bindings hold; the envelope name differs only by case and spacing; both signed aliases are admitted",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "  timothy JOHN  hooper",
+        "envelope_known_names": [
+          "ignored for v2"
+        ],
+        "expect": "ok",
+        "accepted_aliases": [
+          "Tim Hooper",
+          "Tim Smith"
+        ]
+      },
+      {
+        "id": "loa-v2-case-married",
+        "description": "A married surname is admitted as an alias on the first name",
+        "loa": {
+          "consumer_name": "Jane Citizen",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "8de8b6f7d02915bd346051e9f84b8ba4ff74acb15176e04ab04cb685ad19d7ca519f20863e4a68af5c3307f546a50d6e68c7696073875c31b618eef9fd1ff7e9",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Jane Doe"
+          ],
+          "oneaddress_signature_v2": "19a467e352da57730050221b1157269508e03246df773eb0a1e60abf9d6b07007d80a11b57778cbb0a954217fed7d24250cbafc0eb2ef174421b4a9efd289edf"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Jane Citizen",
+        "envelope_known_names": [],
+        "expect": "ok",
+        "accepted_aliases": [
+          "Jane Doe"
+        ]
+      },
+      {
+        "id": "loa-v2-case-relay-alias-bug",
+        "description": "A signed alias the rule refuses is dropped by the SDK, the update still applies",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "199edb12c6444f9530e8862c78313ea750afbd5f121321e419e2c71b416539a89ab6b7357d4f7c60cdad16e43eecb7c9441a4508c02ef09c663d64922ca9ae8b",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Robert Smith",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "62c03e840794e191246e502ced2be57d99ea512fffd2ed07e70e6e9f53f73add62761f929204139bb1d87429e96d1ddc5da855348964ea6d2df44d2a33be29ce"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "ok",
+        "accepted_aliases": [
+          "Tim Smith"
+        ]
+      },
+      {
+        "id": "loa-v2-case-diacritics",
+        "description": "Diacritics fold: precomposed in the LOA, decomposed in the envelope",
+        "loa": {
+          "consumer_name": "Zoë Ng",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "8ad0f3ddf760234520f057935d73aa424b75f77b195468dd01220833a8a611938a2ef90fa46765dd1e94db09a6e93ef903e84b8b43b936735a40adfbb3d53f67",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [],
+          "oneaddress_signature_v2": "13f6ce583daf5ced5dd80f9d9d982c629157935de17625c233f511cb08676399d583df673df7f7bebdbb9afa10a32cd6a04627640eb477675500e6e83fdae73f"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": "4242",
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Zoë NG",
+        "envelope_known_names": [],
+        "expect": "ok",
+        "accepted_aliases": []
+      },
+      {
+        "id": "loa-v2-case-legacy",
+        "description": "Legacy address_encrypted envelope digested field by field",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "9ce66c846b184beaf8296a41cf3a503f53fa839577c85193d013ddae2315ab7e45cca8daee6f63f1826c2a58b2b1ebe1fa9f3b2cfd8cbfe8bc1a4c5335031424",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "95536367b9e9bfc263d0d07573bf66339e4c08d7c958c7001a12eb0220d61681",
+          "consumer_typed_aliases": [],
+          "oneaddress_signature_v2": "a0844fd8f533e8ba240a3f748003552a6e0e2ba7d6c336030d01a5631d9ea40a9f3f7bbf4a699ae0f3ae5ae4347825558147ee5e3daa4e98ebc69bc258d0c16d"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": {
+          "ephemeralPublicKey": "BAAAepk",
+          "iv": "aXZpdml2aXZpdml2",
+          "ciphertext": "Y2lwaGVydGV4dA==",
+          "hkdfSalt": "c2FsdA=="
+        },
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "ok",
+        "accepted_aliases": []
+      },
+      {
+        "id": "loa-v2-case-partner",
+        "description": "A genuine LOA for another recipient",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "22222222-2222-4222-8222-222222222222",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_partner_mismatch"
+      },
+      {
+        "id": "loa-v2-case-update",
+        "description": "A genuine LOA beside a body for another update",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4243,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_update_mismatch"
+      },
+      {
+        "id": "loa-v2-case-update-absent",
+        "description": "The signed body carries no update_id at all",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": null,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_update_mismatch"
+      },
+      {
+        "id": "loa-v2-case-envelope",
+        "description": "A genuine LOA beside a different envelope",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAB",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_envelope_mismatch"
+      },
+      {
+        "id": "loa-v2-case-name",
+        "description": "The envelope names somebody other than the verified person",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Jane Citizen",
+        "envelope_known_names": [],
+        "expect": "loa_v2_name_mismatch"
+      },
+      {
+        "id": "loa-v2-case-name-is-an-alias",
+        "description": "The envelope names one of the signed ALIASES: refused, the verified name is matched first and only",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Tim Smith",
+        "envelope_known_names": [],
+        "expect": "loa_v2_name_mismatch"
+      },
+      {
+        "id": "loa-v2-case-signature",
+        "description": "Digest field rewritten to match a substituted envelope: only the v2 signature catches it",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "cc8583a53db843361388462a8ab8e0951182d520c30af0b25191edbfc52fd698d3f8a1b8b2f4693d1b2127bc33b4d5690ed39d72981be0ea2babb35351aef419",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "b171962c044f9aa57a405ec61e30bd104e806ed7bf74bb6f9f0f5fc4d8afc519",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "565b92c187a90b8e61f18865afd1553b54d19cd07ea39e03e774d54b60452a86f2b13bb3b9d1e65e336ed89cd7124f4f49c7cbc16203600ee2ae9580b27da6d9"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAB",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_signature_invalid"
+      },
+      {
+        "id": "loa-v2-case-alias-added",
+        "description": "An alias appended after signing: only the v2 signature catches it",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith",
+            "Robert Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_signature_invalid"
+      },
+      {
+        "id": "loa-v2-case-malformed",
+        "description": "v2 signature present, partner_id missing",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "consumer_typed_aliases": [
+            "Tim Hooper",
+            "Tim Smith"
+          ],
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_malformed"
+      },
+      {
+        "id": "loa-v2-case-aliases-missing",
+        "description": "v2 signature present, consumer_typed_aliases missing",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256",
+          "partner_id": "11111111-1111-4111-8111-111111111111",
+          "envelope_sha256": "27f260070f646822af8c6c37e6a17d51de6eb585848aa16fa99f6d083aaf5f29",
+          "oneaddress_signature_v2": "ff71f2aa7bbbfde82f5d6910d3811772725e0e725669ca97d3164edbfde042bd0236928ec3dbccac5905faa6554c806dd1ff3a62a2437962c8b11c195ca9b530"
+        },
+        "partner_id": "11111111-1111-4111-8111-111111111111",
+        "update_id": 4242,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAA",
+        "envelope_verified_name": "Timothy John Hooper",
+        "envelope_known_names": [],
+        "expect": "loa_v2_malformed"
+      },
+      {
+        "id": "loa-v2-case-v1-only",
+        "description": "No v2 fields: v1 behaviour exactly, so neither the name rule nor the alias rule applies and the envelope known names pass through",
+        "loa": {
+          "consumer_name": "Timothy John Hooper",
+          "authorisation_date": "2026-10-24T01:02:03.000Z",
+          "scope": "Update residential address records",
+          "update_uid": "4242",
+          "oneaddress_acn": "696 078 869",
+          "oneaddress_signature": "ac9ce270efb17732b35561309e0fdb01445370972ca3794b4b605299b2bf361036489bb0f81a68d429242668547e18964e562d934ab822e07773309af25245ba",
+          "signature_algorithm": "ECDSA-P256"
+        },
+        "partner_id": "22222222-2222-4222-8222-222222222222",
+        "update_id": 1,
+        "envelope": "eyJ2IjoyfQ.c2VhbGVkLWVudmVsb3BlLWJ5dGVz_-AAAB",
+        "envelope_verified_name": "Jane Citizen",
+        "envelope_known_names": [
+          "Tim"
+        ],
+        "expect": "v1_only",
+        "accepted_aliases": [
+          "Tim"
+        ]
+      }
+    ]
+  },
+  "session_effective_date": [
+    {
+      "id": "effective-date-1",
+      "description": "Address envelope sealed with effective_date 2026-12-07, as a scheduled move paid through the pay step is. `body_effective_date` null means the body omits the field.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "8GrZfovyj1HK1cVooJxuVSIzKqIdFaZwkFhRjEpxIXgR8z-XduLv-0N6MvAiT2B8i2MTTOInLWiujexcTtViGUP_uxA7-3_klUW75vrYLOZReiwwi9gesvMjzQc",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHKx5ci512ER0dNCEnzKdEpwnZAZIBW7WpkswXN3EHGZOB8WQsHioENAWR9bpFZtJcFVW3hjeWLbylU2zxg26xg",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "Xn061EqhZh_fhtOXfniohuNBnros_xM4M8sNcqz2XqK2ygRJHtTU8CO66fx6v2tgeT3S9nvTG-cOLWUzh_H_eg-h8Ejb38vWIltElORj3URgeb311HtfAl3UDcu8rhtUkX4CBkLMruEieavY3QuglYRb1y5fgBGWwZ0KOvuu7nwY28Kmr0RT6Ta8ZMNxkYdUkwf3KiIcBljQLtNkO5d_YH_5YRpIvsGt-PuZ3Le8Mr1iOTcM1vSBhkqMLKFrBDa9u9UliruQbyU8x2NSIKlkne43nNuKA6593TZ6IkIsPjdEY-V6ryY5g3FsoK9mCjWYexdNeSq6ucUTE7nlsNmJL7gD3tIlG1jidoDQtfZ9ANFjB66Mx2w7bh3xV8zkcC5aYg8UKoiPIbZ3ZQjw-aWQ7W0tZO4",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "effective_date": "2026-12-07"
+      },
+      "cases": [
+        {
+          "body_effective_date": "2026-12-07",
+          "expect": "accept",
+          "why": "body and sealed date agree"
+        },
+        {
+          "body_effective_date": "2026-12-08",
+          "expect": "refuse",
+          "why": "the body date was changed after sealing"
+        },
+        {
+          "body_effective_date": null,
+          "expect": "refuse",
+          "why": "a sealed date with no body date"
+        }
+      ]
+    },
+    {
+      "id": "effective-date-2",
+      "description": "Address envelope with no effective_date: an immediate update, or a move paid before dates were sealed. `body_effective_date` null means the body omits the field.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "y8r8394lagX0l_M_ysFT5OWrpHCAc7eP2E7xrx_ji3q-c7ilgSkOdhAPAGHh3o48S5hCTDOYRonuiX5VVSiOFwo9cz-TqmA26g4DTJLACVheesZfyhCq8icBmTA",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUoV4vYVwvRWtkqEhPbxND56GK4aVuwgb8xFZTmT8D1_EDEef6VTS7fuVus2wuXVWJd7uvGr3R1mkfpbdC2LUbA",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "px53zzlNYyUHtPe9ZQLjoWdqt94KGe4OuqaDZkzNfRC7gwq5HkBuLITqNMW4x9EwD1j0x-w5eqSoWWV9iYQOLr4JWpoJHk2PKHdPM3Q1QE0ZBPQihwZ4eWnnft-E5kwDaxjlMS2UIJJNaNSCuF-wCpYRU-AGU9zF-PDBoo6zqsQCVX4V7jiymiu2mgQU2kl-CJygHCZg-B2n8VTupxhHKIqHvJsg_XDT-JCOqVbNpndnPV9moJZqCHFONk0Fot0NLW6Tq9mX_NKnI-0VIaWtqIRLwOf_6_uhCW_TpGV7C6s1zviTLqsnjOPC-7BB40N7bKgdYv4m2Z4x4_kkJ-93-gcsbLRIHL8uhFAiMSPrlzL8E122hpM",
+      "expected_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210"
+      },
+      "cases": [
+        {
+          "body_effective_date": null,
+          "expect": "accept",
+          "why": "neither copy present: takes effect on receipt"
+        },
+        {
+          "body_effective_date": "2026-12-07",
+          "expect": "refuse",
+          "why": "a body date the consumer never sealed"
+        }
+      ]
+    }
+  ],
+  "session_product": [
+    {
+      "id": "product-1",
+      "description": "A valid product line: exposed as sealed.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "JF_LUumwvFH2Lc_PHM6h2QTU6NBzjj2NEJCHPQ0du-kU9hIxHfme94Sk-thVinIXPNULXzIzGKjkP32b8reKTvABYHXw1kLv1We0axqQmsXYJXccdGZ1pO6slOo",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERf0FyYnBNpxnyN3xUyyOCCKp39MGpN_UABkFpei4fDOa-V-h8HP00Z4YQmPMIk-f7mCQgJeGW0hEmEXus7yZag",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "5pJRKccKwtMK7_0kbIPm-nhhgAgTsfF6EeDG-F_RRYa2UhGRNw373MZGhBanY9TNeq12gkeGi4CjGxUIzChKC0jlvgSntkOAKOw3jFDeDblCxB_D9jXL4IndDOSlehjGBXNXwdZhsGu5Dz0xdwl6RoO7mM-44tn63OXwAHKTzqM4iMLF0SEtSgUGXSX7T7EZrRtYS0CF5hKo8G_iVsexYbeFrnWqGHDDsgfwwlxKAGBubhRnouxtDHr6rS1T3RsA4I6IfW6JVCuwxTinVAkQP_8t4kWCwJFfkJXEhmSQLOpY1ZSlEBpW8fjeKWvGl4y0JycUx3RkrokPA1mLGL61brVyEOged4zdjkI0MJEmiZ_Lyoxpswd0d4Z6m4WUJDxWe9Fq2I4ajwTrl9x-nOHMjQFF6fBeVm9qLGupRJam6PQTbT_6XIpmuJSm5v6BlARDRMbKGAqbCzt0JUGWnb4CUBK23tNdKfEKk6gxbQ9KE8nb0xET",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": {
+          "id": "0b6c2f7e-4d1a-4c3b-9e8f-5a6b7c8d9e0f",
+          "code": "home",
+          "name": "Home insurance"
+        }
+      },
+      "expected_product": {
+        "id": "0b6c2f7e-4d1a-4c3b-9e8f-5a6b7c8d9e0f",
+        "code": "home",
+        "name": "Home insurance"
+      }
+    },
+    {
+      "id": "product-2",
+      "description": "A plain account: no product field, exposed as absent.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "9IST2n9hUOgFNux6vjKgafQgflGcO3DSaYhnD3dOtT4WkhW-Pue9thevNmoyYix1I406pcWL4xSlSRVvqZ1rWWlIkOdoljBpR0nIoSIHb2AEmYUpNuTKEb456-E",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVn4K-rT5EkBNu70ICltk41AR69sK4d_9fxzrSDQQMqzxR3PJxxuRmMyRi1i9JP7jVa7_Zf37DnKTEqELiNBZ0w",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "J6zmkk8gTmi4B8ZzBwJmLrAdODrci-bebkwKDvEq9heMijBGbep5EKp0BfTnmmWmi-bWnkoehb3OzzqVGMoLOB6WVrnBMTGSSKcQfEPus9U4w18hIyXE2ja33un-eufrVn-bSjqYamiekSDNbcT_HZVXRdxDP_oBbdLdsSy31zqNQK6Y5nYOcr9tmG1GhoDa9kGS__qa75f-Z27YBTofb2aIybo7qZndKjaAe4DUHn1Y1MjsqHrQhVO8frAcXoEXkshNfahmKiT8__StiU2n2IAmSFRQZHIWYA2hbA7hH2IatdcSK-85VBnl0X8tKdaM2hI--UawYBMm9bsvfu9Y4qpu_wArl1WVNu-EeAnGDTGgHec2_CI",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210"
+      },
+      "expected_product": null
+    },
+    {
+      "id": "product-3",
+      "description": "Malformed: product is a string. Exposed as absent; the update is still handled.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "RhuxQy-rwihAefj58O4NrrxzRasgJOsqZhI7UfnnPekUeXLLuR1Ga8tGEl256g8rBm7CEGUdjUqOhUGqIQjW4QwyQ-ZxfVxF-GR6UTqw_UEqixzCKID3aEzdMLQ",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERzwGwHUYsOOwMxvBcc6bwENjQ-ZiGvrrIr-bLa4MiRtVBUg5U_EG3-de4Q_HSEIGZuzl0uvBG2s3FHOFeLTVXg",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "X9cEerr8kiC1zalnhz2xRnv_PLajrfXV85TiScL7gYcewg_7Qhqdnj7FDEQA60CaxOoPBK2kyrnN5HCKjeYxTQYr1sA166Kpkr00j0gyKMCnrHryr4US3rfH3fm6dMKoneEHub8Z_QH8w8VN5JraQJACLJe8S0VIuz2ZnbQQ0jTQPMqkVviUxU1ArzF7hCakdwcG4WfLaOR1ROF2lrTtAABntsCDUeDRLT9Rn0RToK0mEOdYV_Mr_1AROGygjmIlmxuB1RibNNY-ET37DUqSkf12BWK-P4PrpyNzZDzct7zW5PwZiJT56iscMZydretk3faXJ5Y3XG7b5POiLZT5pdbQwHPADNqBKrfol7cgl6gQAnEeL1QJZCWG27MSFgCCJih-xXymTQ",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": "home"
+      },
+      "expected_product": null
+    },
+    {
+      "id": "product-4",
+      "description": "Malformed: code fails ^[a-z0-9][a-z0-9_-]{0,39}$. Exposed as absent.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "vvD-FSrOGVkbnHiXPKPBt2v_wSIzThnxXFuA1_rkW0UQ8Pdxpj9mbPlfnRYKKd-884fTE3Mocgd2PVtpidRcMcRKdRHLCU5UK_v281bC09NDac05EhhIPkPYX6I",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0iR8AvXOcFAmpgL0NlW6D5JlE0BIKMv2nCgq8HrmsCJdXemIfH4SKU0ARtihrlBMu6Qv68I6FasevmzlVOA2wg",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "YcviDZry85jaMMFfnVGH0R0a1UFrwlo1gk6V-PjRRcxJE585p-UbDTTp4LIWV05fqRfPOh5r8Gt5w6YaIU5QzRuxBbpashsibSrX5pcPar3GjifN5rrSJVZrjGje3VIbLJ0ebPcEdYcZtZAq1xNiwKQkuOGqSyCL_LD7ranutuLqzx4Ss8QYImD34KQU6nkJJCLld1A8rwBbhl2Ucq6ZB5YSzo3HKbNZNziwfkcsx2l_rUzHD6hJJkgRbXD2QdlZmmjzfgEa1SEF8zQHEAuEXK8TIvavSbNv7K1aoFucaCdiJ5mvWhd8OwtME7WYHwASy6x4bznQAV4zX4RvrBr448oFCKbMP1J8k6mIuwXDxg7wDGraFTuSSnB2Ocnr2aKJ2GIn0KYk2jx_KdRScG0t0UCu0mOMSzN8LkJRQehl5tx32SX-nH1f-av-d5bjuHguUynXFhUHmNtSIcPimy2lnWkjSvr3viFb-5GLHmPLAr7yM9YmPJdjKCBbsGLJGw",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": {
+          "id": "0b6c2f7e-4d1a-4c3b-9e8f-5a6b7c8d9e0f",
+          "code": "Home Insurance",
+          "name": "Home insurance"
+        }
+      },
+      "expected_product": null
+    },
+    {
+      "id": "product-5",
+      "description": "Malformed: id is not a string. Exposed as absent.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "KU6Ar7nwSg8E0HgDnMZbFkTuw0Ceij-an66fO6X9caEtA8IzshX700QX9kXHuL8cPLgdWFoNrm3pRRR9ls8r2bV4Go8GVWQSBApDwazZ34r8AvJFc7tabyVRTVc",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYnsiTOSIUP_ghKGibyolaE8uuD22Cyee4NPIzi3Av25Klv3GKVYNn7lEIjQ1WfeNC6B5NkMTk41ZoyPd7wZwyQ",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "Dr92_OWi0BI0ExadJ0yHBtCSx3pzwtIh4BJAsGgnuByU9wXUjE2KK-2b_NmOm5MrkDV-OHyFSgFw-qykDUD0qjfAYN32c2e5_zfUSJ1CMlBMdifsO9qWXg2VnFy-66Q33Tw4vIfLvlRnskl6N1_Jrn6mTY4X4PxVRP9Vy6c8J0O_OsNm8Pajfc-xn9BGxNIi5lh5x8fLAP58BcNSyeXnpLEcoz6p0jPAVrBPzf3hvAbiaVVsU_YV8FoL3U-9_AOpGxHPFBJndvDtW1kMfoO96lcPGsTarpHWgUcgRHH_fK5iV8WAGvbDM5246ZFKcR1fsfpLulhSOMLmU5cK7vbqQEmJFVJjgEpRmA6zVRJ7aitMxmhuasXJ9AL3uIksAxZ114vERCdcvYEjP8Fofhov7XbS-FaVhyZks3LwyXiPgfrZ0Gm5AJupEw2iVtlk69B3",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": {
+          "id": 42,
+          "code": "home",
+          "name": "Home insurance"
+        }
+      },
+      "expected_product": null
+    },
+    {
+      "id": "product-6",
+      "description": "Malformed: an empty object. Exposed as absent.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "boT0o4BVhGUuKA11jeeyZlD38nxcmPQmdmL4hDK7adR-9H23Gl8l1NEMNMhhY0_ciwqwnHLDOCkVox-SkZgeBs5utziwa5pn8zEGc2ZoPKIcaBCO1z_21yd2730",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEGIHNQ4XWj8IdAPjj81c0DUx3OmhyMI4Bu9BfNPTcHwY6LHSYpiwixBSSm_KkKvTe4JV2_eNVFzZnqOLdTENGw",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "_RYIJ6J0_s-EbruS7OTqL3gJBoL-7CUIEjf2X291Fpzu0DUKyvQXoNGjvUaQUOJZXgR9qFxrkKFAHG50IM8vsd19XiAZueebpF0xlHMEHNICe6lna-4pZN96dEFza5gBzQXXV1HdszlNI3FVJvaq_vIRJqNLkGdLJ4ESDL_1JT1SKJrgE5VJeWKwhLDdoz09UoChiUEo2iZzQTplMXBCPiB6G7LadrNCwzZvMx8w3KTXvwtJ2qe4cunxO5s65putYD4ZLN4P4gTjBm_3v2FDifOVzuqDvoTUQ33qJkGhEH9QzBMm-nWse41iRa8etz1-mcwjujCV-e1d4PkoCDGBWRpRrq3-7Pnyc2cRBxHsI1ZbhlXl-fGqK7IdHz0GyXJEjj8d",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": {}
+      },
+      "expected_product": null
+    },
+    {
+      "id": "product-7",
+      "description": "No name, valid id and code: exposed with name equal to code.",
+      "algorithm": "ECDH-ES+HKDF-SHA256+A256GCM",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "partner_private_key_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9GZmsjn/4PJjkBAreqwDQiD5vkMNuca5txGknNfEX0ChRANCAASoWZiDdy3vcOgBHdYc7mlSv9tW1opSUtv1t36DQrAkZmSBSEainomFLNBnDTzO68tu+QldmfPQEd+xfLgx95OO",
+      "session_key_share": {
+        "key_id": "11111111-2222-3333-4444-555555555555",
+        "wrapped_key": "IN0jVCvVt6SepUJdAexKkVxiiMb12ppG4U97CFvGdbv-66reTSDwRAlV2fqPGXIImIkrePcrWxIaBntn_Q6glcos4T8SLFXqraAOX49t7lh2lN39eOpwDzCfCVs",
+        "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7NhKkESp91_OY_14U73NUKtMTczH32pJvdI7H-ti5A3aJHO0yrYbnXkdafEh6xPT6E5Nwv5QLGFhOp2Ji7rOTQ",
+        "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+        "v": 2
+      },
+      "session_envelope": "tXb6KKcTZO8VnD8SnajrOujLaj4M0DmbVOIFhBsYBttFCQKHydKbUWxhyPgfr9oatc2CptOrAYVjO7n9bN5mmMnUYPZE9LwOLJACfHQQwSqRMuOvLyJjWBX5znpTaWCWiYw0iKz_PnptJJwDKCI7LfagqAETTBDPLfx_9YblZLYyJgkv3iASZjL05DBOPUjyGqfTzixDdQWPQj0CLitgjxivMfgeoiiWYblCPXzH_uxWLEpQIp7Uc4Gu3KSU8EY1Wx9WJ4gir-gvaR9DILZlIUDNk-OotzxixYRE0TZ8gEx542cSE0zMuGC4ANspk-ZcuUe2zlopIgCl9rU2bxqJcp9jGEpqMYl9a2_kxA48kRgWwkpeyY-OGL0uq0fHQaQNFJhBNn8Y2mSMTJURZEVTlHZCjjTHayaT9AcxXNHxsgXy9NG40DAdk8ciEO8AYuuxSwRr8pkLbt-G_OYu",
+      "sealed_session_data": {
+        "v": 2,
+        "verified_name": "Timothy Hooper",
+        "update_types": [
+          "address"
+        ],
+        "new_address": {
+          "street": "42 Wallaby Way",
+          "suburb": "Sydney",
+          "state": "NSW",
+          "postcode": "2000",
+          "country": "AU"
+        },
+        "account_number": "EI-4821",
+        "id_verification_ref": "ver_ref_9f8e7d6c5b4a3210",
+        "product": {
+          "id": "0b6c2f7e-4d1a-4c3b-9e8f-5a6b7c8d9e0f",
+          "code": "home"
+        }
+      },
+      "expected_product": {
+        "id": "0b6c2f7e-4d1a-4c3b-9e8f-5a6b7c8d9e0f",
+        "code": "home",
+        "name": "home"
+      }
+    }
+  ],
+  "verification_commitment": {
+    "description": "Connection-verification commitment (3 Nov 2026). commitment = lowercase hex HMAC-SHA256(secret, canonical), key = UTF-8 bytes of the webhook secret. canonical = nine lines joined by LF: \"oa-verify.v1\", verification_id, decimal index, name, street, suburb, state, postcode, country. Every text field (verification_id included): a non-string is \"\"; runs of ASCII whitespace [\\t\\n\\v\\f\\r ] become one space; leading and trailing spaces are removed. No case folding, no Unicode normalisation. Generated from packages/protocol/src/verification-commitment.ts.",
+    "secret": "whsec_test_verification_commitment_2026",
+    "cases": [
+      {
+        "id": "vc-1",
+        "description": "A record exactly as the relay fabricates it.",
+        "verification_id": "7f3c2a10-5b6e-4d8a-9c1f-2e4b6a8d0c12",
+        "index": 1,
+        "record": {
+          "name": "TEST Sarah Mitchell",
+          "street": "14 Rosewood Drive",
+          "suburb": "Newtown",
+          "state": "NSW",
+          "postcode": "2042",
+          "country": "AU"
+        },
+        "canonical": "oa-verify.v1\n7f3c2a10-5b6e-4d8a-9c1f-2e4b6a8d0c12\n1\nTEST Sarah Mitchell\n14 Rosewood Drive\nNewtown\nNSW\n2042\nAU",
+        "expected_commitment": "7daddafcb6c034e67eaf7e97b00739919b6b518e1596f1712fe8b9999c7d7ec0"
+      },
+      {
+        "id": "vc-2",
+        "description": "Whitespace: tabs, CR/LF and repeated spaces collapse to one space; leading and trailing spaces go. Case is kept.",
+        "verification_id": "  golive-key-1  ",
+        "index": 3,
+        "record": {
+          "name": "  TEST\tPriya   Sharma ",
+          "street": "7/112\r\nCedar  Crescent",
+          "suburb": "Glenelg ",
+          "state": " SA",
+          "postcode": "5045",
+          "country": "AU"
+        },
+        "canonical": "oa-verify.v1\ngolive-key-1\n3\nTEST Priya Sharma\n7/112 Cedar Crescent\nGlenelg\nSA\n5045\nAU",
+        "expected_commitment": "04e8620924d450ff2f67526cf3887df35cd7337189e75a060aa254edb83cf784"
+      },
+      {
+        "id": "vc-3",
+        "description": "UTF-8 bytes are hashed as given (no Unicode normalisation, no case folding); a missing or non-string field is the empty string; NBSP (U+00A0) is NOT whitespace.",
+        "verification_id": "setupcheck-0001",
+        "index": 12,
+        "record": {
+          "name": "TEST Zo\u00eb M\u00fcller",
+          "street": "3\u00a0Wattle Way",
+          "suburb": "Hobart",
+          "state": "TAS",
+          "postcode": 7000,
+          "country": null
+        },
+        "canonical": "oa-verify.v1\nsetupcheck-0001\n12\nTEST Zo\u00eb M\u00fcller\n3\u00a0Wattle Way\nHobart\nTAS\n\n",
+        "expected_commitment": "1a8a2f021072c8830bb6856a8d03c01feff1af3c78cf5ee4c28b9a5f9e50df77"
+      }
+    ]
+  },
+  "account_check_sealed": [
+    {
+      "id": "account-check-ecdh-legacy",
+      "description": "ECDH recipient: the legacy shape, opened with decryptAddress (info oneaddress:<partner_id>).",
+      "shape": "legacy",
+      "key_algorithm": "ECDH-P256-AES-GCM-256",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "key_vector": {
+        "group": "session_d5",
+        "id": "session-d5-1"
+      },
+      "customer_encrypted": {
+        "ciphertext": "eF1bJdsWLpWwCZNbsklUPpAyPg4YUzVSWBwIaXN7CEy4f+v6+ULsBmUv+tVqyE1bubDgNqmN7FnqaPZ4nyrCejs8aQf1Y/RpsrraGfZSlmu/3VZtjtaAuei5nHHUCRk36A==",
+        "iv": "DN4A105qiAZfEt1w",
+        "ephemeralPublicKey": "BKxg37u8owhkqvF1xzummy3DH6/sMQD9z5nQ5/La7y82sagn/imxFswLCGyjAYattuaGvk7i8LW3aSLpD92aMcM=",
+        "partnerId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "encryptedAt": "2026-11-20T00:00:00.000Z",
+        "hkdfSalt": "vepWJqn9Drh/4lTH+a1z8p8HWng/FKqMKrgOAzbd/jc="
+      },
+      "expected_customer": {
+        "name": "Timothy Hooper",
+        "known_names": [
+          "Tim Hooper"
+        ],
+        "account_number": "EI-4821"
+      }
+    },
+    {
+      "id": "account-check-rsa",
+      "description": "RSA-OAEP recipient: the session shape, as loa_encrypted is sealed.",
+      "shape": "session",
+      "key_algorithm": "RSA-OAEP-256-AES-GCM-256",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "key_vector": {
+        "group": "session_rsa",
+        "id": "session-rsa-1"
+      },
+      "customer_encrypted": {
+        "session_envelope": "smn3H7hF42pvGGLvuDNkSLy1CiV2yOFIW5biAkpBOk8x34_A5-XGGo5ODHAV0CHXx4z2oIiGPMB4mJCSS4RMn59SNdPDYJ77JMPaha-iFk80OVz8dGV5_yZGj0W8lSz6RmCjb95vY2ArE2SZ_g",
+        "session_key_share": {
+          "key_id": "99999999-8888-7777-6666-555555555555",
+          "wrapped_key": "Ab3FObQ-nQDIZef-4jAFNw3M-ufzP4m-U5MEanyluCD06RE_GfpUxOgSoZSYCoOvOPozqwmfn3Yjlh--k_d8rYzzvaZ599svkVk2F1wXR2fGilX3THNAaMA9d0fXoSM2C1KLnQv5bEKK--io_X3US5zJrlTRLymk04ArwjDkXe6pdqAJnfqM-MdE8mtTp75ZjNdpws7lP50oD5P0vOTzlsJB1xlq5ROYkGT0bYa2mbOlwuo-Mw_RIF7eQssFf2Ln-Eu6nG6oXJ2TRSqgDtTpGq9kaGiNMgglFI5gI1eN4O23mIOGYBVssI0Bi1Ep70lMZ1nN-ORJntk4pmlKb-GfAg",
+          "alg": "RSA-OAEP-256+A256GCM",
+          "v": 2
+        }
+      },
+      "expected_customer": {
+        "name": "Timothy Hooper",
+        "known_names": [
+          "Tim Hooper"
+        ],
+        "account_number": "EI-4821"
+      }
+    },
+    {
+      "id": "account-check-xwing",
+      "description": "X-Wing recipient: the session shape, as loa_encrypted is sealed.",
+      "shape": "session",
+      "key_algorithm": "MLKEM768X25519-AES-GCM-256",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "key_vector": {
+        "group": "session_pq",
+        "id": "session-pq-1"
+      },
+      "customer_encrypted": {
+        "session_envelope": "dW4H0VEe4n1UJ_nUmtXGj6KrSTO_cDiBgK6ndexVJzFx_3qVm93RIrvOKwWbcPQ82LWddRXxjuAorxz9CJ-18pBXZW_zNZFMG43LKowwuyxCujy-m75x0V4a9uBOB5mOn339se_zUicyMObHkA",
+        "session_key_share": {
+          "key_id": "cafe1234-5678-9abc-def0-112233445566",
+          "wrapped_key": "i1DxyjcuKprnL_fs-QgHc3YJjx5gRC1eQytnQGUg2W10A1moK72UcJQ8MQnYKS_A8E-1D31-UNU00KUNca9sbwUbr_qZvlkwUmQ80UW3SsEqUCCvVaBHJee84cg",
+          "epk": "ICaU2bHFT51T1v0-meA1lyr5q2kC5hpRhJuLx2KPtJEPa2NXgQ08xi2iQ-bEcXsYyjEvjqM8qecukIryr2qLKErNBNTmbugRqcjDy42m7LkcdzifGQvBNPfRvx3lq2h_NiXgb-DEJA4T78_VmwyA_FWPT-7fL1AxCeGQ7dVFM2tzCInEaN1kKftuz0LHJecMhVFC4C4r5bfH5EvciO9b8vRb0gy1H7_-iZkdMdwQ8zDPj3lWYPs54TCrHMKMdLwJx3e3LH7WDjBtk30NafUpE_dH7KExFNL_LWF8Yu1ROKvRw2iOI2SzYuikGD-6UP1BCNZjVoiV2YKC8BjW0kl_5sO3X0IYyStfYRZ5NJIbt-1aPDZZNJrqK-zjuZj8W4qi87By19Pfj_DRv4smLn00CqTzZj6vmouF3OzuZ-AgAIQyMPjRiRaMInFhQxTB29_NO-EvpUtHpQSbdGO4o10coePp1Y_AS5xqMq64HiTuJbulJKqG1sYZVYcFRNzzGS12joXwdXTy01QJaGuhwMg4R41XYgS9wDV7TKy7AEiLEZxa8mu8po7BcNrk5ulALXcb1WsR4feOtKq7gh7ISS_vV-kw8w2nIyeAsiIsn60cnH7W3Krilaj4dzUswVpEs-7RHu7BWkW0YPlMywIo-QImzZlLQ9OJesVtU06TcHAyfKDuaM6_8HQpM91PTx_cwwCOJezERGf2TWaRsqL-ok8u2uyQynBPl0aGYPeGmAkT1Ub_u7Bguk0NcFXdJl0nHdx-3UHTtZgpHYTDvWbTI45nHkn8yWo242erUdmwPzsAXU2jKafUc8pmEVGuhbMeCA7suTYRtZYEFhRbfVEQ4XjpMvOiJlm9QE4vSbblUILp6t2qTMWTm05dED19jocvRepTh2YJOK6mA924WhXl6TrZoWJaPCQEhZeTeBqt1fjOGyWUfuT4fYHiKkcyCA3k2z9yYojFFZFE4wdE1OqoHMusdocj1H3nZEGgXjx6iVVdH7PKvGgO4Hq7qoKTzbMi6BDC6WjijWPVzx3t1iCvjlYvjZg-Cs7oKuPtpcHYxjlD4STIuytwcTLD2tvRhsSGsTIGhooBD9M_Fvd7vpwrupO-qb41S-Ywp9Ddrwf_6W928bfL07J1gpz8g0QFySTRkulTHf1L12SsJfRgPT7YJaeyO_OSH4sb4QPJQZxNm5p0NM21NLzJgAkPgoFVbAheF5kpTJRDKjhXRaSUPpt5XVBHdg7DAqeNpS7ghi_Zf4oXWzna0zil0Hx-BRIXh1JENg1P405If3_ZkY2QnRp2sE7IjVxj50BMR6V8SXJAY9rDLU9nSXzEkF8sWMMGW59V-aT8QG7Pc5CbA5nyR9nInRp9Ya3RKp6pGYjKVs_nBeSMVLXKfFWHN4FvTu95FOZbgeVeGoNJ9AWDvn8pf6bXDwSKgD-xL0MYh77uAfmOgzaMwEcJgxMyXjHB5G3xlc04rNvhZnsri64CsLMuIU_uZZEIUA",
+          "alg": "MLKEM768X25519+HKDF-SHA256+A256GCM",
+          "v": 2
+        }
+      },
+      "expected_customer": {
+        "name": "Timothy Hooper",
+        "known_names": [
+          "Tim Hooper"
+        ],
+        "account_number": "EI-4821"
+      }
+    },
+    {
+      "id": "account-check-ecdh-session",
+      "description": "The session shape under an ECDH key. The relay does not send it, but a receiver opens it the same way.",
+      "shape": "session",
+      "key_algorithm": "ECDH-P256-AES-GCM-256",
+      "partner_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "key_vector": {
+        "group": "session_d5",
+        "id": "session-d5-1"
+      },
+      "customer_encrypted": {
+        "session_envelope": "E_WEqqlEVghfMFWideoCyIvbWnKtt6z4bw0cjJkx9STJG_Jypd47r_1OaZrtpc_rjYKTPNhX0gSx0igbpBBybVcypXJ8I2oi0fj4wkwR87UwX2XF7NC50TkwHI0YZzzSEd5F3B9HCSdV1gaOhg",
+        "session_key_share": {
+          "key_id": "11111111-2222-3333-4444-555555555555",
+          "wrapped_key": "u7hC7cNb148vql5RCZKFO1V-WpMD62QI39ia3tbn1-ADWi4eZJg9WxFmlnRfvRdznR6w2ltzlRakxp-QROpr78-uPOoOVt338jAsHgrp06McgiyHn0alWoiwpXQ",
+          "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElczTgGbHDpAE0vwUUfA_VzsEzok94Nfv7QPkDIxfg4pSL9-_DqMYE6IvXPcyMJkceqKBbULzVvRgG57a1rmWpQ",
+          "alg": "ECDH-ES+HKDF-SHA256+A256GCM",
+          "v": 2
+        }
+      },
+      "expected_customer": {
+        "name": "Timothy Hooper",
+        "known_names": [
+          "Tim Hooper"
+        ],
+        "account_number": "EI-4821"
+      }
+    }
   ]
 }

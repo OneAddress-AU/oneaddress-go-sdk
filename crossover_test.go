@@ -60,7 +60,7 @@ func TestCrossoverSkip(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error {
 			called = true
 			return nil
-		}).WithKeyID(sdShareKeyID)
+		}).WithRequireLoa(false).WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, sdShareKeyID}, false)
 		_, headers := signAndHeaders(tvSecret, body, "xo-skip-1")
@@ -76,7 +76,7 @@ func TestCrossoverSkip(t *testing.T) {
 
 	t.Run("skip runs before the idempotency guard, claiming nothing", func(t *testing.T) {
 		store := &memStore{seen: map[string]bool{}}
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithKeyID(sdShareKeyID).
 			WithIdempotencyStore(store)
 
@@ -97,7 +97,7 @@ func TestCrossoverSkip(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error {
 			called = true
 			return nil
-		}).WithKeyID(sdShareKeyID)
+		}).WithRequireLoa(false).WithKeyID(sdShareKeyID)
 
 		// Sealed to OUR key, crossover names us — the copy we process.
 		body := crossoverBody(t, sdShareKeyID, []string{xoOldKey, sdShareKeyID}, true)
@@ -116,7 +116,7 @@ func TestCrossoverSkip(t *testing.T) {
 	})
 
 	t.Run("lone unknown-key dispatch still errors", func(t *testing.T) {
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, nil, false)
@@ -132,7 +132,7 @@ func TestCrossoverSkip(t *testing.T) {
 	})
 
 	t.Run("crossover that does not name us still errors", func(t *testing.T) {
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, xoThirdKey}, false)
@@ -148,7 +148,7 @@ func TestCrossoverSkip(t *testing.T) {
 	})
 
 	t.Run("unconfigured keyID is unchanged behaviour", func(t *testing.T) {
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil })
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 		// no WithKeyID
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, sdShareKeyID}, false)

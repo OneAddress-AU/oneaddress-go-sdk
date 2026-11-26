@@ -16,7 +16,7 @@ import (
 
 func TestDispatchIDFromSignedBody(t *testing.T) {
 	t.Run("a header disagreeing with the signed body is refused", func(t *testing.T) {
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil })
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 		body := `{"event":"address.updated","oneaddress_version":"2026.1","dispatch_id":"real-1"}`
 		_, headers := signAndHeaders(tvSecret, body, "forged-2")
 		status, resp := h.Handle(body, headers)
@@ -27,7 +27,7 @@ func TestDispatchIDFromSignedBody(t *testing.T) {
 
 	t.Run("the signed body id is the idempotency key, with no header at all", func(t *testing.T) {
 		store := &memStore{seen: map[string]bool{"real-1": true}}
-		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithIdempotencyStore(store)
+		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).WithIdempotencyStore(store)
 		body := `{"event":"address.updated","oneaddress_version":"2026.1","dispatch_id":"real-1"}`
 		_, headers := signAndHeaders(tvSecret, body, "")
 		delete(headers, "X-OneAddress-Dispatch")
@@ -45,7 +45,7 @@ func TestEmptySecretVerifiesNothing(t *testing.T) {
 		t.Fatal("VerifySignature accepted a signature under an empty secret")
 	}
 
-	h := NewHandler("", ecdhPrivKeyB64, func(UpdateEvent) error { return nil })
+	h := NewHandler("", ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 	body := `{"event":"address.updated"}`
 	_, headers := signAndHeaders("", body, "d-1")
 	if status, _ := h.Handle(body, headers); status != 500 {

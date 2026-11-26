@@ -154,6 +154,11 @@ func TestIsFreshTimestamp(t *testing.T) {
 		{"decimal string rejected", fmt.Sprintf("%d.5", now), 300, false},
 		{"exactly at boundary accepted", fmt.Sprintf("%d", now-300), 300, true},
 		{"one second past boundary rejected", fmt.Sprintf("%d", now-301), 300, false},
+		// 24 Oct 2026: at most twelve digits. Zero-padded, a fresh timestamp
+		// still parses to now, so only the length bound refuses it.
+		// Mutation: bound removed, RED.
+		{"twelve digits accepted", fmt.Sprintf("00%d", now), 300, true},
+		{"thirteen digits rejected", fmt.Sprintf("000%d", now), 300, false},
 	}
 
 	for _, tc := range cases {

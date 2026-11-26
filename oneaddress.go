@@ -14,7 +14,11 @@
 //	)
 //
 //	http.HandleFunc("/webhook", func(w http.ResponseWriter, r *http.Request) {
-//	    body, _ := io.ReadAll(r.Body)
+//	    body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+//	    if err != nil {
+//	        http.Error(w, `{"error":"body too large"}`, http.StatusRequestEntityTooLarge)
+//	        return
+//	    }
 //	    headers := make(map[string]string)
 //	    for k := range r.Header {
 //	        headers[strings.ToLower(k)] = r.Header.Get(k)
@@ -38,8 +42,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
+	"math"
+	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	gohkdf "golang.org/x/crypto/hkdf"
@@ -78,6 +87,8 @@ type Customer struct {
 
 // IDVerification is the server-built identity-verification attestation present
 // on production dispatches (absent on BYPASS_STRIPE test flows).
+// IDVerification.Method is "identity_document" (document plus biometric
+// check), "digital_identity" (a verified digital identity) or "mock".
 type IDVerification struct {
 	VerificationRef string `json:"verification_ref"`
 	Method          string `json:"method"`
@@ -137,12 +148,36 @@ type UpdateEvent struct {
 	// proof-of-receipt. Empty when there was no loa_encrypted block.
 	LoaRef         string
 	IDVerification *IDVerification // IDV attestation, if present
+	// EffectiveDate is the day the change takes effect, "YYYY-MM-DD". Set on a
+	// scheduled move, which OneAddress sends early enough for the notice period
+	// you set on the portal's Notice card, so it can arrive before the customer
+	// moves. Apply the change from this date, not from receipt (for example,
+	// start billing at the new address on it). Empty on an immediate update. A
+	// body carrying a malformed value is refused with 400 before onUpdate runs.
+	EffectiveDate string
+	// Product is the product line this customer's account sits under, when you
+	// have set up product lines in the partner portal: route on Product.Code.
+	// Nil for a plain account and on legacy dispatches. A malformed sealed
+	// value is also nil (logged), and the update is still delivered.
+	Product *Product
+}
+
+// IsISODate reports whether v is a real calendar date written "YYYY-MM-DD".
+// "2026-02-30" is false.
+func IsISODate(v any) bool {
+	s, ok := v.(string)
+	if !ok || len(s) != 10 {
+		return false
+	}
+	t, err := time.Parse("2006-01-02", s)
+	return err == nil && t.Format("2006-01-02") == s
 }
 
 // AccountVerifyEvent is fired for a pre-payment account-existence check during
-// the guest flow. It carries no encrypted address — the partner matches purely
-// on the cleartext Customer block (name + known_names + account_number) and
-// responds with {status: "match" | "no_match" | "no_account"}.
+// the guest flow. It carries no address. Customer (name + known_names +
+// account_number) is decrypted for you from customer_encrypted, in either
+// shape, or read from the cleartext customer block on a dispatch that
+// pre-dates encryption. Respond with {status: "match" | "no_match" | "no_account"}.
 type AccountVerifyEvent struct {
 	Event      string
 	Version    string
@@ -219,7 +254,9 @@ func IsFreshTimestamp(timestamp string, toleranceSecs int) bool {
 	// Digits-only, in parity with the TS/Python/Java/C# `^\d+$` gate.
 	// strconv.ParseInt would otherwise accept a leading '+'/'-', which the
 	// other SDKs reject; OneAddress never emits a sign-prefixed timestamp.
-	if !isAllDigits(timestamp) {
+	// At most twelve digits, the parity bound with the other SDKs: twelve
+	// digits of Unix seconds runs past the year 30000.
+	if len(timestamp) > 12 || !isAllDigits(timestamp) {
 		return false
 	}
 	ts, err := strconv.ParseInt(timestamp, 10, 64)
@@ -254,14 +291,11 @@ func isAllDigits(s string) bool {
 //  2. If previous is non-nil and graceUntil is non-nil and in the future,
 //     try the previous secret.
 //  3. Otherwise return false.
+//
+// A wrapper over MatchingWebhookSecret, which also says which secret matched.
 func VerifyWithGrace(rawBody, timestamp, signature, current string, previous *string, graceUntil *time.Time) bool {
-	if VerifySignature(rawBody, signature, timestamp, current) {
-		return true
-	}
-	if previous != nil && graceUntil != nil && time.Now().Before(*graceUntil) {
-		return VerifySignature(rawBody, signature, timestamp, *previous)
-	}
-	return false
+	_, ok := MatchingWebhookSecret(rawBody, timestamp, signature, current, previous, graceUntil)
+	return ok
 }
 
 // ── Base64 helpers ─────────────────────────────────────────────────────────
@@ -364,10 +398,123 @@ func DecryptAddress(payload EncryptedPayload, privateKeyPKCS8B64, partnerID stri
 
 // IdempotencyStore deduplicates retried webhook deliveries by dispatch id.
 // Has reports whether a dispatch id has already been processed; Set records it.
+//
+// Has and Set are two calls with a window between them: a relay retry arriving
+// while the first attempt is still in the callback sees "not seen" and is
+// processed too. A store that also implements [AtomicIdempotencyStore] is
+// asked once, atomically, instead; [MemoryIdempotencyStore] does.
 type IdempotencyStore interface {
 	Has(dispatchID string) bool
 	Set(dispatchID string)
 }
+
+// IdempotencyClaim is what [AtomicIdempotencyStore.Claim] found. It mirrors
+// the TypeScript SDK's IdempotencyClaim.
+type IdempotencyClaim string
+
+const (
+	// ClaimFresh: never seen. Process it.
+	ClaimFresh IdempotencyClaim = "fresh"
+	// ClaimRetryAfterIncomplete: seen, but an earlier attempt never completed
+	// and its claim has lapsed. Process it again.
+	ClaimRetryAfterIncomplete IdempotencyClaim = "retry-after-incomplete"
+	// ClaimInProgress: seen, not completed, and the earlier claim is still
+	// live. Not processed; the handler answers 503 dispatch_in_progress.
+	ClaimInProgress IdempotencyClaim = "in-progress"
+	// ClaimDuplicate: seen and completed. Skipped.
+	ClaimDuplicate IdempotencyClaim = "duplicate"
+)
+
+// InProgressRetryAfterSecs is the retry_after a 503 dispatch_in_progress
+// carries. Set it as the response's Retry-After header.
+const InProgressRetryAfterSecs = 30
+
+// AtomicIdempotencyStore is an [IdempotencyStore] with an atomic claim. When a
+// store implements it, the handler uses Claim and Complete and never Has/Set.
+//
+// Claim must be a single atomic operation (an INSERT ... ON CONFLICT DO
+// NOTHING, a Redis SET NX, a conditional write), and taking over a lapsed
+// claim must be atomic too. Complete is called only after the callback
+// returned without error. Release gives up a claim that did not complete, so
+// the next delivery can take it at once instead of waiting out the lease.
+type AtomicIdempotencyStore interface {
+	IdempotencyStore
+	Claim(dispatchID string) IdempotencyClaim
+	Complete(dispatchID string)
+	Release(dispatchID string)
+}
+
+// MemoryIdempotencyStore is an in-process [AtomicIdempotencyStore]. It does
+// not survive a restart and is not shared between processes: several
+// processes behind one URL need a shared store implementing the same methods.
+// An incomplete claim older than its lease (default 120 s, the TypeScript SDK
+// SQL store's) is presumed dead and can be taken over.
+type MemoryIdempotencyStore struct {
+	mu    sync.Mutex
+	lease time.Duration
+	rows  map[string]memoryClaim
+}
+
+type memoryClaim struct {
+	completed bool
+	at        time.Time
+}
+
+// NewMemoryIdempotencyStore returns an empty store. lease <= 0 means the
+// default, 120 seconds.
+func NewMemoryIdempotencyStore(lease time.Duration) *MemoryIdempotencyStore {
+	if lease <= 0 {
+		lease = 120 * time.Second
+	}
+	return &MemoryIdempotencyStore{lease: lease, rows: map[string]memoryClaim{}}
+}
+
+// Claim atomically claims a dispatch for processing.
+func (m *MemoryIdempotencyStore) Claim(dispatchID string) IdempotencyClaim {
+	now := time.Now()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	row, ok := m.rows[dispatchID]
+	switch {
+	case !ok:
+		m.rows[dispatchID] = memoryClaim{at: now}
+		return ClaimFresh
+	case row.completed:
+		return ClaimDuplicate
+	case now.Sub(row.at) < m.lease:
+		return ClaimInProgress
+	default:
+		m.rows[dispatchID] = memoryClaim{at: now}
+		return ClaimRetryAfterIncomplete
+	}
+}
+
+// Complete records a claimed dispatch as processed.
+func (m *MemoryIdempotencyStore) Complete(dispatchID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rows[dispatchID] = memoryClaim{completed: true, at: time.Now()}
+}
+
+// Release removes an incomplete claim. A completed one is kept.
+func (m *MemoryIdempotencyStore) Release(dispatchID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if row, ok := m.rows[dispatchID]; ok && !row.completed {
+		delete(m.rows, dispatchID)
+	}
+}
+
+// Has reports whether a dispatch completed. Kept so the store also satisfies
+// the legacy interface.
+func (m *MemoryIdempotencyStore) Has(dispatchID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.rows[dispatchID].completed
+}
+
+// Set records a dispatch as completed.
+func (m *MemoryIdempotencyStore) Set(dispatchID string) { m.Complete(dispatchID) }
 
 // Handler is a framework-agnostic OneAddress webhook handler.
 type Handler struct {
@@ -388,6 +535,44 @@ type Handler struct {
 	// keyOps, when set, replaces privateKeyPKCS8B64 for the session-envelope
 	// paths. See WithPrivateKeyOperations.
 	keyOps PrivateKeyOperations
+	// loaPublicKeyPem is OneAddress's LOA signing key. See WithLoaPublicKey.
+	loaPublicKeyPem string
+	// requireLoa is the explicit WithRequireLoa choice; nil means on.
+	requireLoa *bool
+	// loaKeyBaseURL is where the LOA key is fetched from when none is pinned.
+	// See WithLoaPublicKeyBaseURL.
+	loaKeyBaseURL string
+	// partnerID is this receiver's own partner id. See WithPartnerID.
+	partnerID string
+	// allowedCallbackHosts widens the verify-result host pin. See
+	// WithAllowedCallbackHosts.
+	allowedCallbackHosts []string
+	// callbackHTTPClient sends the verify-result callback; nil is the default.
+	callbackHTTPClient *http.Client
+}
+
+// MaxToleranceSecs is the longest replay tolerance that still means anything:
+// one day. WithToleranceSecs refuses anything above it.
+const MaxToleranceSecs = 86400
+
+// warnedConsentUnverified makes the "consent is unverified" warning fire once
+// per process rather than once per delivery.
+var warnedConsentUnverified atomic.Bool
+
+// internalHandlerError is the 500 for a failure whose detail belongs in the
+// operator's log and not in the response. The body is the same fixed string
+// the TypeScript SDK sends, so nothing an error carries (a database message, a
+// file path, a value from the record) travels back to the caller.
+func internalHandlerError(err error) map[string]any {
+	log.Printf("[OneAddress SDK] Handler error: %v", err)
+	return map[string]any{"error": "Internal handler error"}
+}
+
+// refuse500 is a 500 the SDK itself decided on, with a fixed code and a
+// description written here rather than taken from a caller's error.
+func refuse500(code, detail string) map[string]any {
+	log.Printf("[OneAddress SDK] refused (%s): %s", code, detail)
+	return map[string]any{"ok": false, "error": code, "detail": detail}
 }
 
 // updateKinds is the closed vocabulary of changed-detail kinds, in canonical order.
@@ -473,11 +658,13 @@ func NewHandler(webhookSecret, privateKeyPKCS8B64 string, onUpdate func(UpdateEv
 // Pass "" as NewHandler's privateKeyPKCS8B64 when using this.
 //
 // The delegate covers the session-envelope paths (address.updated and
-// contact.updated D5 bodies, and loa_encrypted), passed straight through to
-// DecryptSessionWith and DecryptLoaEncryptedWith. The legacy single-blob paths
-// (address_encrypted, and customer_encrypted on account.verify) derive the AES
-// key in-process from the raw key; with a delegate set they are refused with a
-// 500 that names the delegate, rather than failing inside a key parse.
+// contact.updated D5 bodies, loa_encrypted, and customer_encrypted on
+// account.verify in the session shape, which an RSA-OAEP or X-Wing key
+// receives), passed straight through to DecryptSessionWith and
+// DecryptLoaEncryptedWith. The legacy single-blob paths (address_encrypted,
+// and customer_encrypted in the ECDH shape) derive the AES key in-process from
+// the raw key; with a delegate set they are refused with a 500 that names the
+// delegate, rather than failing inside a key parse.
 func (h *Handler) WithPrivateKeyOperations(ops PrivateKeyOperations) *Handler {
 	h.keyOps = ops
 	return h
@@ -489,6 +676,15 @@ func (h *Handler) decryptSession(share SessionKeyShare, envelope, partnerID stri
 		return DecryptSessionWith(share, envelope, h.keyOps, partnerID)
 	}
 	return DecryptSession(share, envelope, h.privateKeyPKCS8B64, partnerID)
+}
+
+// decryptSessionPlaintext is decryptSession without the unmarshal: the
+// decrypted session JSON, for a caller that must read fields as sealed.
+func (h *Handler) decryptSessionPlaintext(share SessionKeyShare, envelope, partnerID string) ([]byte, error) {
+	if h.keyOps != nil {
+		return decryptSessionCore(share, envelope, "", h.keyOps, partnerID)
+	}
+	return decryptSessionRaw(share, envelope, h.privateKeyPKCS8B64, partnerID)
 }
 
 // decryptLegacy runs DecryptAddress with the raw key, or refuses by name when a
@@ -519,10 +715,34 @@ func (h *Handler) WithAcceptedUpdateTypes(kinds ...string) *Handler {
 	return h
 }
 
-// WithVerify registers a handler for address.verify events. Return a map merged
-// into the 200 response body (e.g. {"match": true}).
+// WithVerify registers a handler for address.verify events. Return
+// {"match": bool} and optionally {"note": string}.
+//
+// OneAddress reads the outcome only from a POST to the callback_url in the
+// webhook body, which the handler makes for you after fn returns (see
+// SendVerifyResult). The map is still merged into the 200 response body for
+// compatibility, but nothing on the OneAddress side reads it. A missing match,
+// a missing callback_url or callback_token, or a failed callback is logged and
+// the webhook is still answered 200.
 func (h *Handler) WithVerify(fn func(UpdateEvent) (map[string]any, error)) *Handler {
 	h.onVerify = fn
+	return h
+}
+
+// WithAllowedCallbackHosts names extra hosts the address.verify result may be
+// POSTed to, beside oneaddress.io and its subdomains. For a staging or
+// self-hosted relay ONLY: callback_url arrives on the wire, so every host added
+// is one a forged address.verify could send your callback token to.
+func (h *Handler) WithAllowedCallbackHosts(hosts ...string) *Handler {
+	h.allowedCallbackHosts = append([]string(nil), hosts...)
+	return h
+}
+
+// WithCallbackHTTPClient sets the client the address.verify result callback is
+// sent with. The default has a 10 second timeout and refuses redirects; a
+// client you supply is used as given.
+func (h *Handler) WithCallbackHTTPClient(c *http.Client) *Handler {
+	h.callbackHTTPClient = c
 	return h
 }
 
@@ -565,9 +785,191 @@ func (h *Handler) WithIdempotencyStore(store IdempotencyStore) *Handler {
 }
 
 // WithToleranceSecs overrides the replay-window tolerance (default 300).
+//
+// It must be a positive number of seconds no larger than MaxToleranceSecs (one
+// day). Anything else PANICS, at construction, as regexp.MustCompile does for a
+// malformed pattern: zero accepts almost nothing, a negative value accepts
+// nothing at all, and a very large one accepts every replay. The value is the
+// operator's own configuration, so it is refused before a request arrives.
 func (h *Handler) WithToleranceSecs(secs int) *Handler {
+	if secs <= 0 || secs > MaxToleranceSecs {
+		panic(fmt.Sprintf("oneaddress: WithToleranceSecs must be a positive number of seconds up to %d, got %d", MaxToleranceSecs, secs))
+	}
 	h.toleranceSecs = secs
 	return h
+}
+
+// WithLoaPublicKey supplies OneAddress's ECDSA P-256 LOA signing public key
+// (SPKI PEM or bare base64 DER, served at /.well-known/oneaddress-loa-key.pem).
+//
+// Every address.updated and contact.updated dispatch must carry a
+// loa_encrypted block that decrypts, verifies under OneAddress's key and names
+// the same update_uid as the envelope it arrived with. Anything else is
+// refused with a 500 before onUpdate runs, so OneAddress retries and records
+// the failure. Pinning the key here avoids the fetch the handler otherwise
+// makes (24 Oct 2026): with requireLoa on, the default, and no key pinned, it
+// fetches the published key from WithLoaPublicKeyBaseURL (default
+// https://oneaddress.io) and caches it for a day. A key it cannot get refuses
+// the dispatch with 500 loa_key_unavailable.
+//
+// address.verify carries no loa_encrypted, so this does not apply to it.
+func (h *Handler) WithLoaPublicKey(pem string) *Handler {
+	h.loaPublicKeyPem = pem
+	return h
+}
+
+// WithRequireLoa decides whether an address.updated or contact.updated
+// dispatch with no loa_encrypted block, or with one that does not verify
+// against OneAddress's key, is refused. **Default on (24 Oct 2026).** It used
+// to be on only when WithLoaPublicKey was set, so a receiver configured with a
+// webhook secret and nothing else accepted any dispatch that secret signed.
+// With it on, a dispatch also needs a consent proof signed by OneAddress's LOA
+// key, which the webhook secret cannot produce.
+//
+// Pass false to opt out. The handler then logs ONCE per process that consent
+// is unverified, so the choice is visible, and with no key pinned leaves the
+// decrypted LOA unverified for you to check. A proof that IS present is still
+// decrypted and bound either way, and a present proof that fails is always
+// refused.
+func (h *Handler) WithRequireLoa(require bool) *Handler {
+	h.requireLoa = &require
+	return h
+}
+
+// WithLoaPublicKeyBaseURL sets where the LOA key is fetched from when none is
+// pinned (default https://oneaddress.io). The host must be oneaddress.io or
+// app.oneaddress.io and the scheme https; anything else PANICS at
+// construction, as WithToleranceSecs does, because the key decides what a
+// consent signature is checked against.
+func (h *Handler) WithLoaPublicKeyBaseURL(baseURL string) *Handler {
+	if _, err := resolveLoaKeyOrigin(baseURL); err != nil {
+		panic(err.Error())
+	}
+	h.loaKeyBaseURL = baseURL
+	return h
+}
+
+// loaRequired resolves the requireLoa default: on unless explicitly off.
+func (h *Handler) loaRequired() bool {
+	if h.requireLoa != nil {
+		return *h.requireLoa
+	}
+	return true
+}
+
+// loaKey is the key every LOA is verified against: the pinned one, else (with
+// requireLoa on) the published one, fetched and cached. "" with a nil error
+// only when the partner opted out and pinned nothing.
+func (h *Handler) loaKey() (string, error) {
+	if h.loaPublicKeyPem != "" {
+		return h.loaPublicKeyPem, nil
+	}
+	if !h.loaRequired() {
+		return "", nil
+	}
+	return CachedLoaPublicKey(h.loaKeyBaseURL)
+}
+
+// enforceLoaPresence is the presence half of the LOA check. It runs on both
+// decrypt paths BEFORE the envelope is opened, so a stripped consent block is
+// refused without doing the work. Returns a non-nil body to refuse with.
+func (h *Handler) enforceLoaPresence(parsed map[string]any) map[string]any {
+	if _, ok := parsed["loa_encrypted"].(map[string]any); ok {
+		return nil
+	}
+	if h.loaRequired() {
+		return refuse500("loa_missing", "dispatch carries no loa_encrypted and requireLoa is on: refusing to apply an update whose consent proof is missing")
+	}
+	if warnedConsentUnverified.CompareAndSwap(false, true) {
+		log.Printf("[OneAddress SDK] a dispatch arrived with no loa_encrypted and requireLoa is off, so consent for this update is UNVERIFIED. Leave WithRequireLoa at its default (on) to refuse such dispatches. Logged once per process.")
+	}
+	return nil
+}
+
+// openLoa decrypts, verifies and binds the loa_encrypted block, when present.
+//
+// Absent is (nil, "", nil): enforceLoaPresence has already decided whether
+// that is acceptable. Present but failing to decrypt, failing to verify under
+// the configured key, or naming a different update_uid from the envelope is a
+// refusal. A consent proof that arrived and could not be checked is never
+// dropped while the update applies.
+func (h *Handler) openLoa(parsed map[string]any, partnerID, envelopeUpdateUID string, v2 loaV2Inputs) (*OneAddressD5LOA, string, map[string]any) {
+	m, ok := parsed["loa_encrypted"].(map[string]any)
+	if !ok {
+		return nil, "", nil
+	}
+	var le LoaEncrypted
+	b, err := json.Marshal(m)
+	if err == nil {
+		err = json.Unmarshal(b, &le)
+	}
+	var loa *OneAddressD5LOA
+	if err == nil {
+		if h.keyOps != nil {
+			loa, err = DecryptLoaEncryptedWith(le, h.keyOps, partnerID)
+		} else {
+			loa, err = DecryptLoaEncrypted(le, h.privateKeyPKCS8B64, partnerID)
+		}
+	}
+	if err != nil {
+		log.Printf("[OneAddress SDK] loa_encrypted did not decrypt: %v", err)
+		return nil, "", refuse500("loa_decrypt_failed", "the loa_encrypted block did not decrypt: refusing to apply an update whose consent proof cannot be read")
+	}
+	loaKey, err := h.loaKey()
+	if err != nil {
+		return nil, "", refuse500("loa_key_unavailable", err.Error())
+	}
+	if loaKey != "" && !VerifyD5LOA(*loa, loaKey) {
+		return nil, "", refuse500("loa_signature_invalid", "D5 LOA signature verification failed")
+	}
+	if err := assertLoaBoundToEnvelope(*loa, envelopeUpdateUID); err != nil {
+		return nil, "", refuse500("loa_update_mismatch", err.Error())
+	}
+	// v2 (24 Oct 2026): signed for THIS recipient, beside THIS envelope, for
+	// THIS body's update, naming the person the envelope names. The bindings
+	// run with or without the key, as the binding above does.
+	if HasLoaV2(*loa) {
+		expected := h.partnerID
+		if expected == "" {
+			expected = partnerID
+		}
+		if code := CheckLoaV2(*loa, LoaV2Context{
+			PartnerID:            expected,
+			UpdateID:             parsed["update_id"],
+			Envelope:             v2.envelope,
+			EnvelopeVerifiedName: v2.name,
+			PublicKeyPem:         loaKey,
+		}); code != "" {
+			return nil, "", refuse500(code, errLoaV2(code))
+		}
+	}
+	return loa, D5LoaRef(*loa), nil
+}
+
+// assertLoaBoundToEnvelope checks that the consent proof and the envelope are
+// about the same update. A genuine, correctly signed LOA for update A placed
+// beside the envelope of update B would otherwise verify, so a relay holding
+// one real consent could reuse it. Older dispatches lack update_uid on one
+// side or the other and are let through: the check is a binding, not a
+// requirement. Mirrors assertLoaBoundToEnvelope in the TypeScript SDK.
+func assertLoaBoundToEnvelope(loa OneAddressD5LOA, envelopeUpdateUID string) error {
+	if loa.UpdateUID == "" || envelopeUpdateUID == "" {
+		return nil
+	}
+	if loa.UpdateUID != envelopeUpdateUID {
+		return fmt.Errorf("D5 LOA is for a different update than the envelope it arrived with (update_uid mismatch); refusing rather than applying an address under someone else's consent")
+	}
+	return nil
+}
+
+// requireContactValue refuses a declared contact kind that carries no value.
+// The envelope says the update concerns a phone number and there is none:
+// that is a decryption or schema fault, exactly as a missing street is.
+func requireContactValue(kind, value string) error {
+	if value == "" {
+		return fmt.Errorf("decrypted envelope declares update_types %q but carries no new_%s", kind, kind)
+	}
+	return nil
 }
 
 // WithKeyID names the single private key this handler holds (the key_id shown in
@@ -583,6 +985,22 @@ func (h *Handler) WithToleranceSecs(secs int) *Handler {
 func (h *Handler) WithKeyID(keyID string) *Handler {
 	h.keyID = keyID
 	return h
+}
+
+// WithPartnerID sets this receiver's partner UUID. Optional. When set, a v2
+// LOA (24 Oct 2026) must have been signed for exactly this id; otherwise it is
+// compared with the HMAC-signed body's partner_id, which every decrypt step
+// already uses. Setting it is the stronger check.
+func (h *Handler) WithPartnerID(partnerID string) *Handler {
+	h.partnerID = partnerID
+	return h
+}
+
+// loaV2Inputs is what openLoa needs beyond the LOA to check a v2 one: the
+// envelope as received and the name the decrypted envelope carries.
+type loaV2Inputs struct {
+	envelope any
+	name     string
 }
 
 // Handle processes a raw webhook body and headers, returning an HTTP status code
@@ -610,7 +1028,10 @@ func (h *Handler) Handle(rawBody string, headers map[string]string) (statusCode 
 	if h.webhookSecret == "" {
 		return 500, map[string]any{"error": "webhook secret not configured"}
 	}
-	if !VerifyWithGrace(rawBody, timestamp, signature, h.webhookSecret, h.previousSecret, h.graceUntil) {
+	// The secret that matched is kept: the connection-verification commitment
+	// on an address.test reply is keyed with it.
+	signingSecret, ok := MatchingWebhookSecret(rawBody, timestamp, signature, h.webhookSecret, h.previousSecret, h.graceUntil)
+	if !ok {
 		return 401, map[string]any{"error": "Invalid signature"}
 	}
 
@@ -619,13 +1040,14 @@ func (h *Handler) Handle(rawBody string, headers map[string]string) (statusCode 
 	// discovery data for the conformance run and the relay, and a caller who
 	// has not proved knowledge of the signing secret is told nothing about this
 	// receiver.
-	status, body := h.handleVerified(rawBody, lower, timestamp)
+	status, body := h.handleVerified(rawBody, lower, timestamp, signingSecret)
 	body["accepted_update_types"] = h.declaredKinds()
 	return status, body
 }
 
 // handleVerified is everything Handle does once the signature has verified.
-func (h *Handler) handleVerified(rawBody string, lower map[string]string, timestamp string) (statusCode int, body map[string]any) {
+// signingSecret is the webhook secret that verified the request.
+func (h *Handler) handleVerified(rawBody string, lower map[string]string, timestamp, signingSecret string) (statusCode int, body map[string]any) {
 	headerDispatchID := lower["x-oneaddress-dispatch"]
 
 	// ── Parse body ─────────────────────────────────────────────────────────
@@ -662,13 +1084,45 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 	}
 
 	// ── Idempotency guard ────────────────────────────────────────────────────
-	if dispatchID != "" && h.idempotency != nil && h.idempotency.Has(dispatchID) {
+	// An atomic store is asked once; a delivery arriving while another of the
+	// same dispatch is still running is told to come back rather than
+	// processed beside it. Every exit after a claim that did not complete
+	// gives the claim back (the defer below), so the retry of a FAILED attempt
+	// runs at once.
+	atomicStore, isAtomic := h.idempotency.(AtomicIdempotencyStore)
+	claimed, completed := false, false
+	if dispatchID != "" && isAtomic {
+		switch atomicStore.Claim(dispatchID) {
+		case ClaimDuplicate:
+			return 200, map[string]any{"ok": true, "duplicate": true}
+		case ClaimInProgress:
+			return 503, map[string]any{
+				"error":       "dispatch_in_progress",
+				"detail":      "Another delivery of this dispatch is being processed. Retry later.",
+				"retry_after": InProgressRetryAfterSecs,
+			}
+		}
+		claimed = true
+		defer func() {
+			if claimed && !completed {
+				atomicStore.Release(dispatchID)
+			}
+		}()
+	} else if dispatchID != "" && h.idempotency != nil && h.idempotency.Has(dispatchID) {
 		return 200, map[string]any{"ok": true, "duplicate": true}
 	}
 	markSeen := func() {
-		if dispatchID != "" && h.idempotency != nil {
-			h.idempotency.Set(dispatchID)
+		// Set before the store call: once the callback has run the claim is
+		// never released, or the next delivery would apply it again at once.
+		completed = true
+		if dispatchID == "" || h.idempotency == nil {
+			return
 		}
+		if claimed {
+			atomicStore.Complete(dispatchID)
+			return
+		}
+		h.idempotency.Set(dispatchID)
 	}
 
 	version := ""
@@ -685,12 +1139,30 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		if h.onAccountVerify == nil {
 			return 200, map[string]any{"ok": true, "skipped": true}
 		}
-		// The customer block ({ name, known_names, account_number }) is
-		// ECDH-encrypted per partner — same scheme as the address payload.
-		// Decrypt it; fall back to the cleartext block only for legacy
-		// dispatches that pre-date account.verify encryption.
+		// customer_encrypted ({ name, known_names, account_number }) is sealed
+		// to this recipient's key in one of two shapes. An ECDH key gets the
+		// legacy single blob; an RSA-OAEP or X-Wing key gets the session shape
+		// loa_encrypted uses, which a delegate can also open. Fall back to the
+		// cleartext block only for dispatches that pre-date encryption.
 		customer := customerFromMap(custRaw)
-		if encRaw, ok := parsed["customer_encrypted"]; ok && encRaw != nil {
+		if sealed, ok := parsed["customer_encrypted"].(map[string]any); ok && isSessionSealed(sealed) {
+			share, err := sessionKeyShareFromAny(sealed["session_key_share"])
+			if err != nil {
+				return 400, map[string]any{"error": "Invalid customer_encrypted payload"}
+			}
+			envelope, _ := sealed["session_envelope"].(string)
+			// Plaintext, not SessionData: the sealed document is a customer block.
+			plaintext, err := h.decryptSessionPlaintext(share, envelope, partnerID)
+			var dec map[string]any
+			if err == nil {
+				err = json.Unmarshal(plaintext, &dec)
+			}
+			if err != nil {
+				log.Printf("[OneAddress SDK] account.verify decryption failed: %v", err)
+				return 500, map[string]any{"error": "account.verify decryption failed"}
+			}
+			customer = customerFromMap(dec)
+		} else if encRaw, ok := parsed["customer_encrypted"]; ok && encRaw != nil {
 			encBytes, err := json.Marshal(encRaw)
 			if err != nil {
 				return 500, map[string]any{"error": "Failed to re-marshal customer_encrypted"}
@@ -700,8 +1172,13 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 				return 400, map[string]any{"error": "Invalid customer_encrypted payload"}
 			}
 			dec, err := h.decryptLegacy("account.verify decryption", encPayload, partnerID)
+			if err != nil && h.keyOps != nil {
+				// Not transient, and the text names our own configuration.
+				return 500, map[string]any{"error": err.Error()}
+			}
 			if err != nil {
-				return 500, map[string]any{"error": "account.verify decryption failed: " + err.Error()}
+				log.Printf("[OneAddress SDK] account.verify decryption failed: %v", err)
+				return 500, map[string]any{"error": "account.verify decryption failed"}
 			}
 			customer = customerFromMap(dec)
 		}
@@ -719,7 +1196,7 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		}
 		result, err := h.onAccountVerify(event)
 		if err != nil {
-			return 500, map[string]any{"error": "Handler error: " + err.Error()}
+			return 500, internalHandlerError(err)
 		}
 		markSeen()
 		return 200, mergeOK(result)
@@ -740,10 +1217,15 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 	// acknowledged it as an UNKNOWN event: 200, skipped, and the consumer's new
 	// number on the floor.
 	if (eventType == "address.updated" || eventType == "contact.updated") && isD5Body(parsed) {
+		// Presence of the consent proof is checked before anything is decrypted.
+		if refusal := h.enforceLoaPresence(parsed); refusal != nil {
+			return 500, refusal
+		}
 		event, status, errBody := h.buildD5UpdateEvent(parsed, eventType, partnerID, version, id, dispatchID, tsInt)
 		if errBody != nil {
 			return status, errBody
 		}
+
 
 		// ── Capability enforcement ──────────────────────────────────────────
 		// Refused BEFORE onUpdate, and WITHOUT marking the dispatch seen.
@@ -773,7 +1255,7 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		}
 
 		if err := h.onUpdate(*event); err != nil {
-			return 500, map[string]any{"error": "Handler error: " + err.Error()}
+			return 500, internalHandlerError(err)
 		}
 		markSeen()
 		return 200, map[string]any{"ok": true}
@@ -791,6 +1273,14 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 
 	// ── Dispatch (legacy single-blob path) ───────────────────────────────────
 	if eventType == "address.updated" || eventType == "address.verify" {
+		// The legacy update path is held to the same consent rule as D5, and
+		// checked before anything is decrypted. address.verify carries no
+		// loa_encrypted and is not an update.
+		if eventType == "address.updated" {
+			if refusal := h.enforceLoaPresence(parsed); refusal != nil {
+				return 500, refusal
+			}
+		}
 		encRaw, ok := parsed["address_encrypted"]
 		if !ok || encRaw == nil {
 			return 200, map[string]any{"ok": true, "note": "No encrypted payload"}
@@ -818,6 +1308,13 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 			// confirmation-tracking + auto-refund model is the backstop for a
 			// genuinely-unrecoverable key mismatch.
 			return 500, map[string]any{"error": "Decryption failed"}
+		}
+
+		// A decrypted legacy payload always carries an address; one missing a
+		// required field is a decryption or schema fault, refused (500, so
+		// OneAddress retries) rather than delivered with a hole in it.
+		if err := ValidateAddress(rawAddress); err != nil {
+			return 500, refuse500("invalid_decrypted_payload", err.Error())
 		}
 
 		// Build typed address
@@ -865,12 +1362,24 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		// Legacy address.updated may still carry an encrypted loa_encrypted block
 		// (consent moved behind encryption even on the single-blob path).
 		if eventType == "address.updated" {
-			if loa, ref, ok := h.decryptLoaIfPresent(parsed, partnerID); ok {
-				event.D5LOA = loa
-				event.LoaRef = ref
+			// The legacy blob predates update_uid on the envelope side, so the
+			// binding is a no-op for every legacy dispatch that exists; it is
+			// here so the two paths cannot drift apart.
+			loa, ref, refusal := h.openLoa(parsed, partnerID, stringFromMap(rawAddress, "update_uid"),
+				loaV2Inputs{envelope: encRaw, name: stringFromMap(rawAddress, "fullName")})
+			if refusal != nil {
+				return 500, refusal
+			}
+			event.D5LOA = loa
+			event.LoaRef = ref
+			if loa != nil && HasLoaV2(*loa) {
+				// The SIGNED aliases, consumer-typed and kept apart from the
+				// verified name, re-checked by the shared rule. The envelope's
+				// known names are not used for a v2 LOA.
+				event.Customer.KnownNames = TypedAliasesOf(*loa)
 			}
 			if err = h.onUpdate(event); err != nil {
-				return 500, map[string]any{"error": "Handler error: " + err.Error()}
+				return 500, internalHandlerError(err)
 			}
 			markSeen()
 			return 200, map[string]any{"ok": true}
@@ -880,9 +1389,12 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		if h.onVerify != nil {
 			result, err := h.onVerify(event)
 			if err != nil {
-				return 500, map[string]any{"error": "Handler error: " + err.Error()}
+				return 500, internalHandlerError(err)
 			}
 			markSeen()
+			// OneAddress ingests the outcome from this callback, not from the
+			// 200 below, so without it the verify batch just times out.
+			h.reportVerifyResult(parsed, partnerID, result)
 			return 200, mergeOK(result)
 		}
 		return 200, map[string]any{"ok": true}
@@ -898,7 +1410,7 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 	// envelope decrypted. Mirrors the TypeScript SDK: with no onTest the event
 	// falls through to the unhandled branch below.
 	if (eventType == "address.test" || eventType == "address.test-dispatch") && h.onTest != nil {
-		return h.handleTest(parsed, eventType, partnerID, tsInt)
+		return h.handleTest(parsed, eventType, partnerID, tsInt, signingSecret)
 	}
 
 	// Unknown event — acknowledge without erroring (forward compatibility)
@@ -906,7 +1418,7 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 }
 
 // handleTest decrypts and routes an address.test / address.test-dispatch record.
-func (h *Handler) handleTest(parsed map[string]any, eventType, partnerID string, tsInt int64) (int, map[string]any) {
+func (h *Handler) handleTest(parsed map[string]any, eventType, partnerID string, tsInt int64, signingSecret string) (int, map[string]any) {
 	if !isD5Body(parsed) {
 		return 400, map[string]any{"error": "a test dispatch requires a session envelope"}
 	}
@@ -915,7 +1427,15 @@ func (h *Handler) handleTest(parsed map[string]any, eventType, partnerID string,
 		return 400, map[string]any{"error": "Invalid session_key_share"}
 	}
 	envelope, _ := parsed["session_envelope"].(string)
-	data, err := h.decryptSession(share, envelope, partnerID)
+	// Decrypted once to plaintext, then read twice: into SessionData for the
+	// callback, and as a raw map for the commitment, which covers the fields
+	// exactly as sealed rather than as typed or formatted here.
+	plaintext, err := h.decryptSessionPlaintext(share, envelope, partnerID)
+	data, err := unmarshalSessionData(plaintext, err)
+	var rawSession map[string]any
+	if err == nil {
+		err = json.Unmarshal(plaintext, &rawSession)
+	}
 	if err != nil {
 		// Same answer as a real dispatch's decrypt failure, and never
 		// verification: true.
@@ -949,11 +1469,23 @@ func (h *Handler) handleTest(parsed map[string]any, eventType, partnerID string,
 	}
 	ev.VerificationID, _ = parsed["verification_id"].(string)
 	if err := h.onTest(ev); err != nil {
-		return 500, map[string]any{"error": "Handler error: " + err.Error()}
+		return 500, internalHandlerError(err)
 	}
 	reply := map[string]any{"ok": true, "test": true, "verification": true}
 	if ev.HasIndex {
 		reply["index"] = ev.Index
+	}
+	// verification: true says this line was reached, which is only after the
+	// envelope decrypted, but on its own it is a claim anyone can make. An
+	// indexed record also carries the commitment (3 Nov 2026): an HMAC under
+	// the secret that verified this request over the DECRYPTED name and
+	// address, bound to the verification id and index, which OneAddress
+	// recomputes over the record it sent.
+	if n, ok := parsed["index"].(float64); ok && n > 0 && n <= 1<<53 && n == math.Trunc(n) && ev.VerificationID != "" {
+		commitment, cerr := ComputeVerificationCommitment(signingSecret, ev.VerificationID, int(n), commitmentRecordFromSession(rawSession))
+		if cerr == nil {
+			reply[VerificationCommitmentField] = commitment
+		}
 	}
 	return 200, reply
 }
@@ -1005,6 +1537,17 @@ func isD5Body(parsed map[string]any) bool {
 	return ok
 }
 
+// isSessionSealed reports whether a sealed blob (customer_encrypted) is in the
+// session shape rather than the legacy single-blob shape. Mirrors the
+// TypeScript SDK's isSessionSealed: any string envelope and an object share.
+func isSessionSealed(v map[string]any) bool {
+	if _, ok := v["session_envelope"].(string); !ok {
+		return false
+	}
+	_, ok := v["session_key_share"].(map[string]any)
+	return ok
+}
+
 // isCrossoverSiblingToSkip reports whether this is a key-crossover sibling copy
 // the handler should skip-and-ack rather than attempt to decrypt (which would
 // fail — it is sealed to a key we do not hold). See
@@ -1053,51 +1596,22 @@ func sessionKeyShareFromAny(v any) (SessionKeyShare, error) {
 	return share, nil
 }
 
-// loaEncryptedFromAny narrows a parsed loa_encrypted value to a typed
-// LoaEncrypted. ok is false when the field is absent or not an object.
-func loaEncryptedFromAny(v any) (LoaEncrypted, bool) {
-	m, ok := v.(map[string]any)
-	if !ok || m == nil {
-		return LoaEncrypted{}, false
-	}
-	var le LoaEncrypted
-	b, err := json.Marshal(m)
-	if err != nil {
-		return LoaEncrypted{}, false
-	}
-	if err = json.Unmarshal(b, &le); err != nil {
-		return LoaEncrypted{}, false
-	}
-	return le, true
-}
-
-// decryptLoaIfPresent decrypts the loa_encrypted block (if any), returning the
-// decrypted D5 LOA and its ref. ok is false when there was no loa_encrypted block
-// or it failed to decrypt (the caller acknowledges receipt regardless — a key
-// mismatch shouldn't trigger a retry storm).
-func (h *Handler) decryptLoaIfPresent(parsed map[string]any, partnerID string) (*OneAddressD5LOA, string, bool) {
-	le, ok := loaEncryptedFromAny(parsed["loa_encrypted"])
-	if !ok {
-		return nil, "", false
-	}
-	var loa *OneAddressD5LOA
-	var err error
-	if h.keyOps != nil {
-		loa, err = DecryptLoaEncryptedWith(le, h.keyOps, partnerID)
-	} else {
-		loa, err = DecryptLoaEncrypted(le, h.privateKeyPKCS8B64, partnerID)
-	}
-	if err != nil {
-		return nil, "", false
-	}
-	return loa, D5LoaRef(*loa), true
-}
-
 // buildD5UpdateEvent decrypts a D5 address.updated body — the session envelope
 // (address + identity) and, when present, the loa_encrypted block — and assembles
 // the UpdateEvent. On a hard error it returns a non-nil errBody + status; on a
 // decrypt failure it acknowledges receipt (nil event, 200) to avoid retry storms.
 func (h *Handler) buildD5UpdateEvent(parsed map[string]any, eventType, partnerID, version, id, dispatchID string, tsInt int64) (event *UpdateEvent, status int, errBody map[string]any) {
+	// A scheduled move may arrive before the customer moves. Refused before
+	// decrypting when malformed: an early update with no usable date is the
+	// early-charge failure the field exists to prevent.
+	bodyDate, bodyHasDate := parsed["effective_date"]
+	if bodyHasDate && !IsISODate(bodyDate) {
+		return nil, 400, map[string]any{
+			"ok":     false,
+			"error":  "invalid_effective_date",
+			"detail": "effective_date must be a YYYY-MM-DD calendar date. Nothing was processed.",
+		}
+	}
 	share, err := sessionKeyShareFromAny(parsed["session_key_share"])
 	if err != nil {
 		return nil, 400, map[string]any{"error": "Invalid session_key_share"}
@@ -1140,6 +1654,37 @@ func (h *Handler) buildD5UpdateEvent(parsed map[string]any, eventType, partnerID
 			updatedAt = s
 		}
 	}
+	// A declared kind must carry its value. A contact-only envelope genuinely
+	// has no address, so an address is required only when update_types names
+	// one, and then insisted on: a declared address that is missing is a
+	// decryption or schema fault, refused (500, so OneAddress retries) rather
+	// than delivered as an update with a hole in it.
+	if concerns("address") {
+		var raw map[string]any
+		if data.NewAddress != nil {
+			raw = map[string]any{
+				"street":   data.NewAddress.Street,
+				"suburb":   data.NewAddress.Suburb,
+				"state":    data.NewAddress.State,
+				"postcode": data.NewAddress.Postcode,
+				"country":  data.NewAddress.Country,
+			}
+		}
+		if err := ValidateAddress(raw); err != nil {
+			return nil, 500, refuse500("invalid_decrypted_payload", err.Error())
+		}
+	}
+	if concerns("phone") {
+		if err := requireContactValue("phone", data.NewPhone); err != nil {
+			return nil, 500, refuse500("invalid_decrypted_payload", err.Error())
+		}
+	}
+	if concerns("email") {
+		if err := requireContactValue("email", data.NewEmail); err != nil {
+			return nil, 500, refuse500("invalid_decrypted_payload", err.Error())
+		}
+	}
+
 	// A contact-only update carries no address; the zero Address says so and
 	// UpdateTypes says why.
 	var addr Address
@@ -1180,9 +1725,32 @@ func (h *Handler) buildD5UpdateEvent(parsed map[string]any, eventType, partnerID
 		Raw:            sessionDataToMap(data),
 		IDVerification: idVerificationFromAny(parsed["id_verification"]),
 	}
-	if loa, ref, ok := h.decryptLoaIfPresent(parsed, partnerID); ok {
-		ev.D5LOA = loa
-		ev.LoaRef = ref
+	// The consumer's browser sealed the move date into the envelope; the body
+	// carries it in the clear. A difference, or one copy without the other, is
+	// refused like any other binding failure.
+	bodyDateStr, _ := bodyDate.(string)
+	if (data.EffectiveDate != "" || bodyHasDate) && data.EffectiveDate != bodyDateStr {
+		return nil, 500, refuse500("effective_date_mismatch",
+			"effective_date in the body ("+bodyDateStr+") does not match the one sealed in the envelope ("+
+				data.EffectiveDate+"); refusing rather than applying a date the consumer did not seal")
+	}
+	ev.EffectiveDate = data.EffectiveDate
+	ev.Product = data.Product
+	// The consent proof: decrypted, verified when a key is configured, and
+	// bound to this envelope's update_uid. A proof that is present and fails
+	// any of the three is a refusal, never a silent drop.
+	loa, ref, refusal := h.openLoa(parsed, partnerID, data.UpdateUID,
+		loaV2Inputs{envelope: envelope, name: data.VerifiedName})
+	if refusal != nil {
+		return nil, 500, refusal
+	}
+	ev.D5LOA = loa
+	ev.LoaRef = ref
+	if loa != nil && HasLoaV2(*loa) {
+		// The SIGNED aliases, consumer-typed and kept apart from the verified
+		// name, re-checked by the shared rule. The envelope's known names are
+		// not used for a v2 LOA.
+		ev.Customer.KnownNames = TypedAliasesOf(*loa)
 	}
 	return &ev, 200, nil
 }

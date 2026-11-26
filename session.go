@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"regexp"
 	"strings"
 
@@ -119,6 +120,68 @@ type SessionData struct {
 	AccountNumber     string   `json:"account_number"`
 	IDVerificationRef string   `json:"id_verification_ref"`
 	KnownNames        []string `json:"known_names,omitempty"`
+	// EffectiveDate is the day the change takes effect, "YYYY-MM-DD", sealed by
+	// the consumer's browser on a scheduled move. The handler refuses a dispatch
+	// whose body effective_date differs from this one, or where only one is
+	// present.
+	EffectiveDate string `json:"effective_date,omitempty"`
+	// Product is the partner product line this account sits under, sealed
+	// beside AccountNumber. Route on Product.Code. Nil for a plain account,
+	// and nil (with a log line) when the sealed value is malformed: the update
+	// is still handled.
+	Product *Product `json:"product,omitempty"`
+}
+
+// Product is one of your product lines, as sealed in the session envelope.
+// Code is your own routing key and survives a rename; ID is stable; Name is
+// the display name at the time of sealing.
+type Product struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// ProductCodePattern is what a product code must look like for this SDK to
+// expose it.
+var ProductCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+
+// ReadProduct reads a sealed product tolerantly. Anything that is not a JSON
+// object with a string id and a string code matching ProductCodePattern is
+// nil, never an error: refusing a change of address over a routing hint would
+// lose the change. A missing or empty name reads as the code.
+func ReadProduct(raw json.RawMessage) *Product {
+	var m map[string]any
+	if len(raw) == 0 || json.Unmarshal(raw, &m) != nil || m == nil {
+		return nil
+	}
+	id, idOK := m["id"].(string)
+	code, codeOK := m["code"].(string)
+	if !idOK || !codeOK || !ProductCodePattern.MatchString(code) {
+		return nil
+	}
+	name, _ := m["name"].(string)
+	if name == "" {
+		name = code
+	}
+	return &Product{ID: id, Code: code, Name: name}
+}
+
+// UnmarshalJSON reads every field as usual except product, which is read
+// tolerantly so a malformed one cannot fail the decrypt.
+func (d *SessionData) UnmarshalJSON(b []byte) error {
+	type plain SessionData
+	aux := struct {
+		*plain
+		Product json.RawMessage `json:"product"`
+	}{plain: (*plain)(d)}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	d.Product = ReadProduct(aux.Product)
+	if d.Product == nil && len(aux.Product) > 0 && string(aux.Product) != "null" {
+		log.Printf("[OneAddress SDK] the session envelope carried a malformed product, so it is treated as absent and the update is handled as a plain account.")
+	}
+	return nil
 }
 
 // Types returns the kinds this update concerns, resolving the absent case to
