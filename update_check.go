@@ -24,7 +24,7 @@ import (
 
 // SDKVersion is the version of this SDK. It must equal the newest version
 // heading in CHANGELOG.md; pinned by test.
-const SDKVersion = "1.1.0"
+const SDKVersion = "1.1.1"
 
 // UpdateGuideURL is the partner guide's page on updating safely.
 const UpdateGuideURL = "https://partners.oneaddress.io/#updating-safely"

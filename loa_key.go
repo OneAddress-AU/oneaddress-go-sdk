@@ -56,7 +56,16 @@ func resolveLoaKeyOrigin(baseURL string) (string, error) {
 	return origin, nil
 }
 
-var loaKeyHTTPClient = &http.Client{Timeout: 10 * time.Second}
+// loaKeyHTTPClient refuses every redirect. The host allowlist is checked on
+// the URL asked for, not on where a 30x would send us, so following one would
+// let the key that verifies consent come from anywhere. Matches the Java and
+// C# SDKs and the drop-in receiver.
+var loaKeyHTTPClient = &http.Client{
+	Timeout: 10 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
 
 // loaKeyHTTPGet fetches a URL's body. A variable so the SDK's own tests can
 // replace it.

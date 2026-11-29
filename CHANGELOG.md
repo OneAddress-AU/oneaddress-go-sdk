@@ -7,12 +7,30 @@ history only.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this module adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.1]
+
+### Fixed: the LOA key fetch no longer follows redirects
+
+- `FetchLoaPublicKey` (and so `CachedLoaPublicKey` and the handler's default key lookup) refuses
+  a redirect rather than following it. The host allowlist is checked on the URL asked for, so a
+  followed redirect could have served the key that consent proofs are verified against from
+  another host. The Java and C# SDKs already refused redirects.
+
+## [1.1.0]
+
+**Upgrading:** This release changes a default. A dispatch now has to
+carry a verified consent proof (LOA) unless the receiver opts out with `WithRequireLoa(false)`, and
+with no key pinned the handler fetches OneAddress's LOA key from
+`https://oneaddress.io/.well-known/oneaddress-loa-key.pem`. A receiver configured
+with the webhook secret alone used to accept any dispatch that secret signed. Details
+under "Changed: the consent proof is required by default" below.
+
+Brings the handler to parity with the TypeScript SDK (`@oneaddress/partner-sdk`)
+on five refusals. Every exported name is unchanged; the additions are new.
 
 ### Fixed
 
 - Docs for the confirm and verify-result `note`: it is kept only when it is a short code such as `crm_updated`, and the consumer sees a kept code beside the result. Any other text is replaced by OneAddress's own sentence for the status. The docs had said it was free text for OneAddress support and never shown to the consumer. Documentation only.
-
 
 ### Added: `account.verify` opens `customer_encrypted` for RSA-OAEP and X-Wing keys
 
@@ -93,18 +111,6 @@ and this module adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   integer dispatch id) and the same host rule. Tested against a vector taken
   from the TypeScript implementation. `ConfirmStatus` constants for the four
   statuses.
-
-## [1.1.0] (not yet published)
-
-Not yet published: the Go module proxy serves v1.0.0, and a release needs the monorepo tag `sdk/go/v1.1.0`, which tags `v1.1.0` in the public module repository. This release changes a default. A dispatch now has to
-carry a verified consent proof (LOA) unless the receiver opts out with `WithRequireLoa(false)`, and
-with no key pinned the handler fetches OneAddress's LOA key from
-`https://oneaddress.io/.well-known/oneaddress-loa-key.pem`. A receiver configured
-with the webhook secret alone used to accept any dispatch that secret signed. Details
-under "Changed: the consent proof is required by default" below.
-
-Brings the handler to parity with the TypeScript SDK (`@oneaddress/partner-sdk`)
-on five refusals. Every exported name is unchanged; the additions are new.
 
 ### Added
 
