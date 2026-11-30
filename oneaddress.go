@@ -218,6 +218,30 @@ type TestEvent struct {
 	Raw     map[string]any
 }
 
+// RetractionEvent is "update.retracted": OneAddress telling you to disregard
+// an update it already delivered, because the identity check that authorised
+// it is believed not to have been passed by the consumer (or it was sent in
+// error). It carries no address and nothing encrypted. RetractsDispatchID is
+// the original delivery's X-OneAddress-Dispatch (UpdateEvent.DispatchID), and
+// RetractsUpdateID the original body's update_id (HasRetractsUpdateID is false
+// for a legacy delivery that carried none).
+type RetractionEvent struct {
+	Event               string
+	Version             string
+	PartnerID           string
+	Timestamp           int64
+	DispatchID          string
+	Action              string
+	Reason              string
+	RetractsDispatchID  string
+	RetractsUpdateID    int64
+	HasRetractsUpdateID bool
+	Raw                 map[string]any
+}
+
+// RetractionReasons are the reason codes update.retracted can carry.
+var RetractionReasons = []string{"suspected_fraud", "consumer_disputed", "issued_in_error"}
+
 // ── Signature verification ─────────────────────────────────────────────────
 
 // VerifySignature verifies the HMAC-SHA256 OneAddress webhook signature.
@@ -524,6 +548,7 @@ type Handler struct {
 	onVerify           func(UpdateEvent) (map[string]any, error)
 	onAccountVerify    func(AccountVerifyEvent) (map[string]any, error)
 	onTest             func(TestEvent) error
+	onRetraction       func(RetractionEvent) error
 	toleranceSecs      int
 	previousSecret     *string
 	graceUntil         *time.Time
@@ -766,6 +791,19 @@ func (h *Handler) WithAccountVerify(fn func(AccountVerifyEvent) (map[string]any,
 // reads as "decrypted 0 of 5".
 func (h *Handler) WithTest(fn func(TestEvent) error) *Handler {
 	h.onTest = fn
+	return h
+}
+
+// WithRetraction registers a handler for "update.retracted". In fn: treat the
+// update named by ev.RetractsDispatchID as not authorised by the consumer,
+// restore the value it replaced or flag the record for review, send nothing to
+// the new address, phone or email it carried, and record the retraction
+// durably. Return nil and the handler replies {"ok": true, "retracted": true},
+// which OneAddress records as your acknowledgement. Return an error and it
+// replies 500, so OneAddress retries. Without it the event is acknowledged
+// {"ok": true, "skipped": true} and OneAddress records it as not acted on.
+func (h *Handler) WithRetraction(fn func(RetractionEvent) error) *Handler {
+	h.onRetraction = fn
 	return h
 }
 
@@ -1413,8 +1451,74 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 		return h.handleTest(parsed, eventType, partnerID, tsInt, signingSecret)
 	}
 
+	// ── Retraction ──────────────────────────────────────────────────────────
+	//
+	// No envelope, so nothing is decrypted. Signature, timestamp and dispatch-id
+	// binding are already checked, and the idempotency claim covers it under its
+	// own retract-<n> id. retracted: true is the acknowledgement OneAddress
+	// reads; a 200 without it means received and not acted on.
+	if eventType == "update.retracted" && h.onRetraction != nil {
+		ev, ok := retractionEventFrom(parsed, partnerID, tsInt, dispatchID)
+		if !ok {
+			return 400, map[string]any{"error": "malformed_retraction"}
+		}
+		if err := h.onRetraction(ev); err != nil {
+			return 500, internalHandlerError(err)
+		}
+		markSeen()
+		return 200, map[string]any{"ok": true, "retracted": true}
+	}
+	if eventType == "update.retracted" {
+		return 200, map[string]any{"ok": true, "skipped": true, "event": eventType, "missing_callback": "WithRetraction"}
+	}
+
 	// Unknown event — acknowledge without erroring (forward compatibility)
 	return 200, map[string]any{"ok": true, "skipped": true}
+}
+
+// retractionEventFrom validates and reads an update.retracted body.
+func retractionEventFrom(parsed map[string]any, partnerID string, tsInt int64, dispatchID string) (RetractionEvent, bool) {
+	ev := RetractionEvent{Event: "update.retracted", PartnerID: partnerID, Timestamp: tsInt, DispatchID: dispatchID, Raw: parsed}
+	if v, ok := parsed["oneaddress_version"].(string); ok {
+		ev.Version = v
+	}
+	action, _ := parsed["action"].(string)
+	reason, _ := parsed["reason"].(string)
+	if action != "disregard" {
+		return ev, false
+	}
+	known := false
+	for _, r := range RetractionReasons {
+		if r == reason {
+			known = true
+		}
+	}
+	if !known {
+		return ev, false
+	}
+	retracts, ok := parsed["retracts"].(map[string]any)
+	if !ok {
+		return ev, false
+	}
+	rd, _ := retracts["dispatch_id"].(string)
+	if rd == "" {
+		return ev, false
+	}
+	switch u := retracts["update_id"].(type) {
+	case nil:
+		if _, present := retracts["update_id"]; !present {
+			return ev, false
+		}
+	case float64:
+		if u != math.Trunc(u) || u < 0 || u > 1<<53 {
+			return ev, false
+		}
+		ev.RetractsUpdateID, ev.HasRetractsUpdateID = int64(u), true
+	default:
+		return ev, false
+	}
+	ev.Action, ev.Reason, ev.RetractsDispatchID = action, reason, rd
+	return ev, true
 }
 
 // handleTest decrypts and routes an address.test / address.test-dispatch record.

@@ -337,6 +337,7 @@ Create a handler. Optional behaviour is wired via chainable setters:
 | `.WithPrivateKeyOperations(ops)` | Use a KMS/HSM delegate instead of the raw key (pass `""` as the key). See "Keeping the key in a KMS or HSM" |
 | `.WithAcceptedUpdateTypes(kinds...)` | Declare which kinds of changed detail this code can handle: `"address"` (always), `"phone"`, `"email"`. See below |
 | `.WithTest(fn)` | Handle `address.test` / `address.test-dispatch` records. **Required to pass the portal's connection check.** See "Connection verification" below |
+| `.WithRetraction(fn)` | Handle `update.retracted`: disregard an update already delivered. See "Retractions" below |
 
 ```go
 handler := oneaddress.NewHandler(secret, privKey, onUpdate).
@@ -439,6 +440,28 @@ handler.WithTest(func(e oneaddress.TestEvent) error {
     return nil
 })
 ```
+
+## Retractions (`update.retracted`)
+
+OneAddress sends `update.retracted` when an update it already delivered must be disregarded: the
+identity check that authorised it is believed not to have been passed by the consumer
+(`suspected_fraud`), the consumer says they did not make the change (`consumer_disputed`), or it
+was sent in error (`issued_in_error`). It is signed like every other webhook and carries no address
+and nothing encrypted. `e.RetractsDispatchID` is the original delivery's `UpdateEvent.DispatchID`.
+
+```go
+handler.WithRetraction(func(e oneaddress.RetractionEvent) error {
+    // Treat the update as not authorised by the consumer. Restore the value it
+    // replaced or flag the record for review. Send nothing to the new address,
+    // phone or email it carried. Record the retraction durably.
+    return db.RetractUpdate(e.RetractsDispatchID, e.Reason)
+})
+```
+
+Return nil and the handler replies `{"ok": true, "retracted": true}`, which OneAddress records as
+your acknowledgement. Return an error and it replies 500, so OneAddress retries. Without
+`WithRetraction` the event is acknowledged `skipped` and recorded as not acted on, and we contact
+you by another channel. Keep the dispatch id of every update you apply so a retraction can find it.
 
 ## Phone and email updates
 

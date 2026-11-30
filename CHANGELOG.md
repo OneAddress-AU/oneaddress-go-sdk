@@ -7,6 +7,14 @@ history only.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this module adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.2.0]
+
+### Added: `WithRetraction` for `update.retracted`
+
+- A new handler option, called when OneAddress tells you to disregard an update it already delivered. `RetractionEvent` names the original delivery by its dispatch id and `update_id` and carries no address. The handler replies `{"ok": true, "retracted": true}` once the callback returns nil, 500 on an error, and `skipped` naming `WithRetraction` when the option is not set. See "Retractions" in the README.
+
 ## [1.1.1]
 
 ### Fixed: the LOA key fetch no longer follows redirects
