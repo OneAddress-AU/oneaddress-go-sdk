@@ -37,8 +37,12 @@ concurrency:
 jobs:
   strip:
     name: Strip attribution
-    # Comment events also fire for plain issues; only PRs are in scope.
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    # Comment events also fire for plain issues; only PRs are in scope. Bot
+    # comments (Vercel edits its own several times a push) never carry the
+    # attribution, so they start no runner; the sweep still reads them.
+    if: >-
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event.comment.user.type || github.event.review.user.type || 'User') != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
