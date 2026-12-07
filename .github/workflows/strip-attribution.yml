@@ -1,0 +1,61 @@
+name: strip-attribution
+
+# Removes tool attribution from PR descriptions and comments. The rule and the
+# reason are at the top of `.github/scripts/strip-attribution.cjs`.
+#
+# Event runs clean the one PR that changed, seconds after it changed. The
+# schedule is the backstop for anything an event missed (a run that failed,
+# an edit GitHub did not deliver), sweeping every PR touched in three days.
+#
+# SECURITY. `pull_request_target` runs with a write token. This job checks out
+# the BASE commit only, never the PR head, and runs nothing from the PR. It
+# reads and rewrites PR text through the API. Do not add a checkout of the head
+# ref or any step that runs PR code.
+#
+# Writes made with the workflow token start no new workflow runs, so the job's
+# own edits cannot loop.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, ready_for_review]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: strip-attribution-${{ github.event.pull_request.number || github.event.issue.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  strip:
+    name: Strip attribution
+    # Comment events also fire for plain issues; only PRs are in scope.
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the base branch tip (never the PR head)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Strip
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SWEEP_DAYS: '3'
+        run: >-
+          node .github/scripts/strip-attribution.cjs
+          ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'sweep' || 'event' }}
