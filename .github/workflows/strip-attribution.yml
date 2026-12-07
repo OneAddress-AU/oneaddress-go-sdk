@@ -7,16 +7,16 @@ name: strip-attribution
 # schedule is the backstop for anything an event missed (a run that failed,
 # an edit GitHub did not deliver), sweeping every PR touched in three days.
 #
-# SECURITY. `pull_request_target` runs with a write token. This job checks out
-# the BASE commit only, never the PR head, and runs nothing from the PR. It
-# reads and rewrites PR text through the API. Do not add a checkout of the head
-# ref or any step that runs PR code.
+# Plain `pull_request`, not `pull_request_target`: every PR here comes from a
+# branch of this repository, which gets the write token it needs, and a fork
+# PR (none expected) gets a read-only token and simply fails. Nothing here
+# gates a merge, so a PR editing this script gains nothing.
 #
 # Writes made with the workflow token start no new workflow runs, so the job's
 # own edits cannot loop.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, ready_for_review]
   issue_comment:
     types: [created, edited]
@@ -46,10 +46,9 @@ jobs:
       pull-requests: write   # edits PR descriptions, reviews and review comments
       issues: write          # edits PR conversation comments
     steps:
-      - name: Check out the base branch tip (never the PR head)
+      - name: Check out the script
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: .github/scripts
 
