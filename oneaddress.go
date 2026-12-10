@@ -404,6 +404,11 @@ func DecryptAddress(payload EncryptedPayload, privateKeyPKCS8B64, partnerID stri
 	if err != nil {
 		return nil, fmt.Errorf("oneaddress: create GCM: %w", err)
 	}
+	// gcm.Open panics on a nonce of the wrong length, so a malformed IV is
+	// refused here as an error.
+	if len(iv) != gcm.NonceSize() {
+		return nil, fmt.Errorf("oneaddress: IV is %d bytes, want %d", len(iv), gcm.NonceSize())
+	}
 
 	// ciphertextWithTag = ciphertext || 16-byte auth tag (GCM overhead)
 	plaintext, err := gcm.Open(nil, iv, ciphertextWithTag, nil)
