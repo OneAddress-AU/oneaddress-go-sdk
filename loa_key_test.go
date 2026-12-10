@@ -49,10 +49,10 @@ func stubLoaKeyFetch(t *testing.T, body string) *fetchStub {
 const loaKeyURL = "https://oneaddress.io/.well-known/oneaddress-loa-key.pem"
 
 func TestLoaRequiredByDefault_FetchesTheKeyOnce(t *testing.T) {
-	loa, pub := signedLoa(t, "u-1")
+	body, _, pub := d5BodyWithV2Loa(t, sessionPlaintext("u-1"), "u-1")
 	stub := stubLoaKeyFetch(t, asPem(pub))
 	for i := 0; i < 2; i++ {
-		r := runParity(t, defaultHandler, d5Body(t, sessionPlaintext("u-1"), sealedLoa(t, loa)))
+		r := runParity(t, defaultHandler, body)
 		if r.status != 200 || r.calls != 1 {
 			t.Fatalf("delivery %d: status=%d resp=%v, want 200", i, r.status, r.resp)
 		}
@@ -81,10 +81,9 @@ func TestLoaRequiredByDefault_UnavailableKeyRefuses(t *testing.T) {
 }
 
 func TestLoaRequiredByDefault_PinnedKeyIsNeverFetched(t *testing.T) {
-	loa, pub := signedLoa(t, "u-1")
+	body, _, pub := d5BodyWithV2Loa(t, sessionPlaintext("u-1"), "u-1")
 	stub := stubLoaKeyFetch(t, asPem(pub))
-	r := runParity(t, func(f func(UpdateEvent) error) *Handler { return defaultHandler(f).WithLoaPublicKey(pub) },
-		d5Body(t, sessionPlaintext("u-1"), sealedLoa(t, loa)))
+	r := runParity(t, func(f func(UpdateEvent) error) *Handler { return defaultHandler(f).WithLoaPublicKey(pub) }, body)
 	if r.status != 200 || len(stub.urls) != 0 {
 		t.Fatalf("status=%d fetches=%d, want 200 and none", r.status, len(stub.urls))
 	}

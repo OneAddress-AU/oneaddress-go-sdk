@@ -9,6 +9,14 @@ and this module adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed: dispatches are checked against what the signed body covers
+
+- A D5 dispatch whose id arrives in the `X-OneAddress-Dispatch` header but not in the signed body is refused, 400 `dispatch_id_unsigned`. OneAddress writes the id into every D5 body it signs.
+- An update applies once. `address.updated` and `contact.updated` are also claimed in the idempotency store under `update:<update_id>`, so a replay under a fresh dispatch id answers `duplicate: true`. `UpdateIdempotencyKey` returns the key.
+- The kinds sealed in the envelope must be listed in the body's `update_types` (absent means address only), or the dispatch is refused, 422 `update_types_exceed_body`.
+- A consent record (LOA) with no v2 binding is refused, 422 `loa_v1_only`. Every LOA has carried v2 since 24 October 2026.
+- A test record that names a `verification_id` must have been sealed for that test (`test_verification_id` in the envelope), or it is refused, 422 `test_envelope_unbound`, and no commitment is returned.
+
 ## [1.2.0]
 
 ### Added: `WithRetraction` for `update.retracted`

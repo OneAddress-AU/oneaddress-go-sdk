@@ -63,7 +63,7 @@ func TestCrossoverSkip(t *testing.T) {
 		}).WithRequireLoa(false).WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, sdShareKeyID}, false)
-		_, headers := signAndHeaders(tvSecret, body, "xo-skip-1")
+		body, headers := signAndHeaders(tvSecret, body, "xo-skip-1")
 		status, resp := h.Handle(body, headers)
 
 		if status != 200 || resp["skipped"] != true || resp["crossover"] != true {
@@ -81,7 +81,7 @@ func TestCrossoverSkip(t *testing.T) {
 			WithIdempotencyStore(store)
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, sdShareKeyID}, false)
-		_, headers := signAndHeaders(tvSecret, body, "xo-skip-2")
+		body, headers := signAndHeaders(tvSecret, body, "xo-skip-2")
 		status, resp := h.Handle(body, headers)
 
 		if status != 200 || resp["skipped"] != true {
@@ -101,7 +101,7 @@ func TestCrossoverSkip(t *testing.T) {
 
 		// Sealed to OUR key, crossover names us — the copy we process.
 		body := crossoverBody(t, sdShareKeyID, []string{xoOldKey, sdShareKeyID}, true)
-		_, headers := signAndHeaders(tvSecret, body, "xo-own-1")
+		body, headers := signAndHeaders(tvSecret, body, "xo-own-1")
 		status, resp := h.Handle(body, headers)
 
 		if status != 200 {
@@ -120,7 +120,7 @@ func TestCrossoverSkip(t *testing.T) {
 			WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, nil, false)
-		_, headers := signAndHeaders(tvSecret, body, "xo-lone-1")
+		body, headers := signAndHeaders(tvSecret, body, "xo-lone-1")
 		status, resp := h.Handle(body, headers)
 
 		if status != 500 {
@@ -136,7 +136,7 @@ func TestCrossoverSkip(t *testing.T) {
 			WithKeyID(sdShareKeyID)
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, xoThirdKey}, false)
-		_, headers := signAndHeaders(tvSecret, body, "xo-noname-1")
+		body, headers := signAndHeaders(tvSecret, body, "xo-noname-1")
 		status, resp := h.Handle(body, headers)
 
 		if status != 500 {
@@ -152,7 +152,7 @@ func TestCrossoverSkip(t *testing.T) {
 		// no WithKeyID
 
 		body := crossoverBody(t, xoOldKey, []string{xoOldKey, sdShareKeyID}, false)
-		_, headers := signAndHeaders(tvSecret, body, "xo-unset-1")
+		body, headers := signAndHeaders(tvSecret, body, "xo-unset-1")
 		status, resp := h.Handle(body, headers)
 
 		if status != 500 {

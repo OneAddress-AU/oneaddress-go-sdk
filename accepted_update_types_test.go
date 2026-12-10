@@ -27,7 +27,12 @@ func (s *autMemStore) Set(id string)      { s.seen[id] = true }
 // autSigned builds a signed D5 body for the given vector and event name.
 func autSigned(t *testing.T, v multiVectorFile, vectorID, event string) (body string, headers map[string]string) {
 	t.Helper()
-	share, env, _, pid := findMulti(t, v, vectorID)
+	share, env, key, pid := findMulti(t, v, vectorID)
+	// The relay lists in the signed body the kinds it sealed.
+	sealed, err := DecryptSession(share, env, key, pid)
+	if err != nil {
+		t.Fatalf("decrypt vector: %v", err)
+	}
 	now := time.Now()
 	ts := strconv.FormatInt(now.Unix(), 10)
 	// The D5 body the relay actually sends. NOT the header's shape: `ts` above is
@@ -55,6 +60,8 @@ func autSigned(t *testing.T, v multiVectorFile, vectorID, event string) (body st
 			"platform":    "oneaddress/v1",
 		},
 		"stripe_session_id": nil,
+		"update_types":      sealed.Types(),
+		"dispatch_id":       "dispatch-" + vectorID,
 	})
 	if err != nil {
 		t.Fatalf("marshal body: %v", err)

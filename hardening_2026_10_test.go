@@ -18,7 +18,7 @@ func TestDispatchIDFromSignedBody(t *testing.T) {
 	t.Run("a header disagreeing with the signed body is refused", func(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 		body := `{"event":"address.updated","oneaddress_version":"2026.1","dispatch_id":"real-1"}`
-		_, headers := signAndHeaders(tvSecret, body, "forged-2")
+		body, headers := signAndHeaders(tvSecret, body, "forged-2")
 		status, resp := h.Handle(body, headers)
 		if status != 400 || resp["error"] != "dispatch_id_mismatch" {
 			t.Fatalf("status=%d resp=%v, want 400 dispatch_id_mismatch", status, resp)
@@ -29,7 +29,7 @@ func TestDispatchIDFromSignedBody(t *testing.T) {
 		store := &memStore{seen: map[string]bool{"real-1": true}}
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false).WithIdempotencyStore(store)
 		body := `{"event":"address.updated","oneaddress_version":"2026.1","dispatch_id":"real-1"}`
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		delete(headers, "X-OneAddress-Dispatch")
 		status, resp := h.Handle(body, headers)
 		if status != 200 || resp["duplicate"] != true {
@@ -47,7 +47,7 @@ func TestEmptySecretVerifiesNothing(t *testing.T) {
 
 	h := NewHandler("", ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 	body := `{"event":"address.updated"}`
-	_, headers := signAndHeaders("", body, "d-1")
+	body, headers := signAndHeaders("", body, "d-1")
 	if status, _ := h.Handle(body, headers); status != 500 {
 		t.Fatalf("status=%d, want 500 for a handler with no secret", status)
 	}
