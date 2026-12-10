@@ -31,7 +31,11 @@ go 1.26.0
 //
 // FIFTH, 13 Nov 2026: GO-2026-6859, a net/http MaxBytesReader header race
 // that can crash an HTTP/1 server, reachable from this SDK. Fixed in go1.26.11.
-toolchain go1.26.11
+//
+// SIXTH, 10 Dec 2026: GO-2026-7049, GO-2026-7051 and GO-2026-7052, three
+// net/http advisories reachable through CheckForUpdate and the LOA key fetch.
+// Fixed in go1.26.12.
+toolchain go1.26.12
 
 // x/crypto is held at >= v0.52.0: v0.45.0 carried thirteen advisories, seven of
 // them CRITICAL (GHSA-5cgq-3rg8-m6cv, -89gr-r52h-f8rx, -f5wc-c3c7-36mc,
