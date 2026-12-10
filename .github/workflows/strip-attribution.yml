@@ -9,8 +9,9 @@ name: strip-attribution
 #
 # Plain `pull_request`, not `pull_request_target`: every PR here comes from a
 # branch of this repository, which gets the write token it needs, and a fork
-# PR (none expected) gets a read-only token and simply fails. Nothing here
-# gates a merge, so a PR editing this script gains nothing.
+# PR (none expected) gets a read-only token and simply fails. The script is
+# always checked out from the default branch, so a PR that edits it cannot run
+# its own copy with the write token.
 #
 # Writes made with the workflow token start no new workflow runs, so the job's
 # own edits cannot loop.
@@ -53,6 +54,7 @@ jobs:
       - name: Check out the script
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/scripts
 
