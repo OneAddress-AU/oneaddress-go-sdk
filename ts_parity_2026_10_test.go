@@ -159,11 +159,59 @@ func d5Body(t *testing.T, plaintext map[string]any, loaEncrypted map[string]any)
 	if loaEncrypted != nil {
 		body["loa_encrypted"] = loaEncrypted
 	}
+	// The relay lists in the signed body the kinds it sealed.
+	if kinds, ok := plaintext["update_types"]; ok {
+		body["update_types"] = kinds
+	}
 	b, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// d5BodyWithV2Loa builds a D5 body whose LOA carries the v2 binding the relay
+// has signed since 24 Oct 2026, under a fresh key. It returns the body, the
+// LOA and the key's SPKI.
+func d5BodyWithV2Loa(t *testing.T, plaintext map[string]any, updateUID string) (string, OneAddressD5LOA, string) {
+	t.Helper()
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt, err := json.Marshal(plaintext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	share, env := sealSession(t, pt)
+	loa := fixtureLoa()
+	loa.UpdateUID = updateUID
+	d1 := sha256.Sum256([]byte(CanonicalD5LoaForm(loa)))
+	loa.OneAddressSignature = signP1363(t, priv, d1[:])
+	digest, _ := LoaEnvelopeSHA256(env)
+	pid := ecdhPartnerID
+	aliases := []string{}
+	loa.PartnerID, loa.EnvelopeSHA256, loa.ConsumerTypedAliases = &pid, &digest, &aliases
+	text, err := CanonicalD5LoaFormV2(loa)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d2 := sha256.Sum256([]byte(text))
+	sig := signP1363(t, priv, d2[:])
+	loa.OneAddressSignatureV2 = &sig
+	b, err := json.Marshal(map[string]any{
+		"event":              "address.updated",
+		"oneaddress_version": "2026.1",
+		"partner_id":         ecdhPartnerID,
+		"update_id":          updateUID,
+		"session_envelope":   env,
+		"session_key_share":  share,
+		"loa_encrypted":      sealedLoa(t, loa),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b), loa, spkiB64(t, &priv.PublicKey)
 }
 
 // legacyBody builds a legacy single-blob address.updated body.
@@ -212,7 +260,7 @@ func runParity(t *testing.T, h func(onUpdate func(UpdateEvent) error) *Handler, 
 	t.Helper()
 	var r parityRun
 	handler := h(func(e UpdateEvent) error { r.calls++; r.event = e; return nil })
-	_, headers := signAndHeaders(tvSecret, body, "")
+	body, headers := signAndHeaders(tvSecret, body, "")
 	r.status, r.resp = handler.Handle(body, headers)
 	return r
 }
@@ -278,16 +326,16 @@ func TestLoaRequiredFollowsTheKey(t *testing.T) {
 }
 
 func TestLoaVerifiedUnderTheKey(t *testing.T) {
-	loa, pub := signedLoa(t, "u-1")
+	loa, _ := signedLoa(t, "u-1")
 	_, otherPub := signedLoa(t, "u-1")
 
 	t.Run("a valid, bound LOA is accepted and exposed", func(t *testing.T) {
-		r := runParity(t, func(f func(UpdateEvent) error) *Handler { return defaultHandler(f).WithLoaPublicKey(pub) },
-			d5Body(t, sessionPlaintext("u-1"), sealedLoa(t, loa)))
+		body, v2, v2Pub := d5BodyWithV2Loa(t, sessionPlaintext("u-1"), "u-1")
+		r := runParity(t, func(f func(UpdateEvent) error) *Handler { return defaultHandler(f).WithLoaPublicKey(v2Pub) }, body)
 		if r.status != 200 || r.calls != 1 {
 			t.Fatalf("status=%d resp=%v, want 200", r.status, r.resp)
 		}
-		if r.event.D5LOA == nil || r.event.LoaRef != D5LoaRef(loa) {
+		if r.event.D5LOA == nil || r.event.LoaRef != D5LoaRef(v2) {
 			t.Fatalf("D5LOA=%v LoaRef=%q, want the decrypted LOA and its ref", r.event.D5LOA, r.event.LoaRef)
 		}
 	})
@@ -334,7 +382,8 @@ func TestLoaBoundToEnvelope(t *testing.T) {
 		refused(t, runParity(t, plainHandler, d5Body(t, sessionPlaintext("u-1"), sealedLoa(t, loa))), "loa_update_mismatch")
 	})
 	t.Run("an envelope with no update_uid is let through", func(t *testing.T) {
-		r := runParity(t, withKey, d5Body(t, sessionPlaintext(""), sealedLoa(t, loa)))
+		body, _, v2Pub := d5BodyWithV2Loa(t, sessionPlaintext(""), "u-other")
+		r := runParity(t, func(f func(UpdateEvent) error) *Handler { return defaultHandler(f).WithLoaPublicKey(v2Pub) }, body)
 		if r.status != 200 || r.calls != 1 {
 			t.Fatalf("status=%d resp=%v, want 200", r.status, r.resp)
 		}
@@ -362,13 +411,13 @@ func TestHandlerErrorTextNotEchoed(t *testing.T) {
 
 	t.Run("onUpdate on the D5 path", func(t *testing.T) {
 		body := d5Body(t, sessionPlaintext("u-1"), nil)
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		status, resp := plainHandler(fail).Handle(body, headers)
 		check(t, status, resp)
 	})
 	t.Run("onUpdate on the legacy path", func(t *testing.T) {
 		body := legacyBody(t, legacyAddress(""), nil)
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		status, resp := plainHandler(fail).Handle(body, headers)
 		check(t, status, resp)
 	})
@@ -385,14 +434,14 @@ func TestHandlerErrorTextNotEchoed(t *testing.T) {
 	t.Run("onAccountVerify", func(t *testing.T) {
 		body := `{"event":"account.verify","partner_id":"` + ecdhPartnerID + `","customer":{"name":"Tim"}}`
 		h := plainHandler(nil).WithAccountVerify(func(AccountVerifyEvent) (map[string]any, error) { return nil, errors.New(secret) })
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		status, resp := h.Handle(body, headers)
 		check(t, status, resp)
 	})
 	t.Run("onTest", func(t *testing.T) {
 		body := testEventBody(t, "address.test", sdEnvelope)
 		h := plainHandler(nil).WithTest(func(TestEvent) error { return errors.New(secret) })
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		status, resp := h.Handle(body, headers)
 		check(t, status, resp)
 	})

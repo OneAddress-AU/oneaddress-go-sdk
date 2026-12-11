@@ -1103,6 +1103,12 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 	if bodyDispatchID != "" && headerDispatchID != "" && bodyDispatchID != headerDispatchID {
 		return 400, map[string]any{"error": "dispatch_id_mismatch"}
 	}
+	// Every sender writes the id into a D5 body before signing it, so a D5
+	// body with the id in the header alone is a signed body re-sent under an
+	// id it never carried.
+	if headerDispatchID != "" && bodyDispatchID == "" && isD5Body(parsed) {
+		return 400, map[string]any{"error": "dispatch_id_unsigned"}
+	}
 	dispatchID := bodyDispatchID
 	if dispatchID == "" {
 		dispatchID = headerDispatchID
@@ -1149,11 +1155,53 @@ func (h *Handler) handleVerified(rawBody string, lower map[string]string, timest
 	} else if dispatchID != "" && h.idempotency != nil && h.idempotency.Has(dispatchID) {
 		return 200, map[string]any{"ok": true, "duplicate": true}
 	}
+
+	// ── One update applies once (10 Dec 2026) ────────────────────────────────
+	// The dispatch id is fresh on every send, so it cannot tell a replay of a
+	// validly signed update under a new id from a new update. The update id is
+	// in the signed body and stable across retries and crossover copies, so it
+	// is claimed in the same store beside the dispatch id.
+	updateKey := UpdateIdempotencyKey(parsed)
+	updateClaimed := false
+	if updateKey != "" && h.idempotency != nil {
+		if isAtomic {
+			switch atomicStore.Claim(updateKey) {
+			case ClaimDuplicate:
+				h.releaseDispatchClaim(atomicStore, dispatchID, &claimed)
+				return 200, map[string]any{"ok": true, "duplicate": true}
+			case ClaimInProgress:
+				h.releaseDispatchClaim(atomicStore, dispatchID, &claimed)
+				return 503, map[string]any{
+					"error":       "dispatch_in_progress",
+					"detail":      "Another delivery of this update is being processed. Retry later.",
+					"retry_after": InProgressRetryAfterSecs,
+				}
+			}
+			updateClaimed = true
+			defer func() {
+				if updateClaimed && !completed {
+					atomicStore.Release(updateKey)
+				}
+			}()
+		} else if h.idempotency.Has(updateKey) {
+			return 200, map[string]any{"ok": true, "duplicate": true}
+		}
+	}
 	markSeen := func() {
 		// Set before the store call: once the callback has run the claim is
 		// never released, or the next delivery would apply it again at once.
 		completed = true
-		if dispatchID == "" || h.idempotency == nil {
+		if h.idempotency == nil {
+			return
+		}
+		if updateKey != "" {
+			if updateClaimed {
+				atomicStore.Complete(updateKey)
+			} else {
+				h.idempotency.Set(updateKey)
+			}
+		}
+		if dispatchID == "" {
 			return
 		}
 		if claimed {
@@ -1572,6 +1620,17 @@ func (h *Handler) handleTest(parsed map[string]any, eventType, partnerID string,
 		ev.Total = int(n)
 	}
 	ev.VerificationID, _ = parsed["verification_id"].(string)
+	// A test that asks for a commitment must be answering its own record.
+	// Without this, a real customer's envelope wrapped in a test body would
+	// come back with an HMAC over the decrypted name and address.
+	if ev.VerificationID != "" {
+		if sealedFor, _ := rawSession["test_verification_id"].(string); sealedFor != ev.VerificationID {
+			return 422, map[string]any{
+				"error":  "test_envelope_unbound",
+				"detail": "the envelope was not sealed for this test (test_verification_id)",
+			}
+		}
+	}
 	if err := h.onTest(ev); err != nil {
 		return 500, internalHandlerError(err)
 	}
@@ -1639,6 +1698,90 @@ func isD5Body(parsed map[string]any) bool {
 	}
 	_, ok = parsed["session_key_share"].(map[string]any)
 	return ok
+}
+
+// releaseDispatchClaim gives back a dispatch claim this delivery took but will
+// not complete, because the update it carries was already claimed.
+func (h *Handler) releaseDispatchClaim(store AtomicIdempotencyStore, dispatchID string, claimed *bool) {
+	if *claimed && dispatchID != "" {
+		store.Release(dispatchID)
+	}
+	*claimed = false
+}
+
+// UpdateIdempotencyKey is the idempotency key for the UPDATE a delivery
+// carries, beside its dispatch id: "update:<update_id>:<sha256 of
+// session_envelope>" for an address.updated or contact.updated D5 body, ""
+// for anything else.
+//
+// The envelope hash is part of the key because update_id names the
+// customer's update, not the account: a customer with two accounts at one
+// partner gets two dispatches with the same update_id and a separate
+// envelope each. A resend of one dispatch carries the same envelope.
+func UpdateIdempotencyKey(parsed map[string]any) string {
+	event, _ := parsed["event"].(string)
+	if event != "address.updated" && event != "contact.updated" {
+		return ""
+	}
+	envelope, ok := parsed["session_envelope"].(string)
+	if !ok {
+		return ""
+	}
+	var ref string
+	switch id := parsed["update_id"].(type) {
+	case float64:
+		if id == math.Trunc(id) && math.Abs(id) <= 1<<53-1 {
+			ref = strconv.FormatInt(int64(id), 10)
+		}
+	case string:
+		ref = id
+	}
+	if ref == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(envelope))
+	return "update:" + ref + ":" + hex.EncodeToString(sum[:])
+}
+
+// BodyUpdateTypes reads the kinds the signed body says the relay sent. Absent
+// means address only, the shape before the field existed. ok is false for a
+// value that is not a list of known kinds, which the handler refuses.
+func BodyUpdateTypes(value any, present bool) (kinds []string, ok bool) {
+	if !present {
+		return []string{"address"}, true
+	}
+	list, isList := value.([]any)
+	if !isList {
+		return nil, false
+	}
+	names := make([]string, 0, len(list))
+	for _, v := range list {
+		name, isString := v.(string)
+		if !isString {
+			return nil, false
+		}
+		names = append(names, name)
+	}
+	return readUpdateTypes(names)
+}
+
+// updateTypesBeyondBody returns the kinds in the envelope that the body does
+// not list. Empty when the body covers the envelope.
+func updateTypesBeyondBody(envelope, body []string) []string {
+	var beyond []string
+	for _, k := range envelope {
+		found := false
+		for _, b := range body {
+			if b == k {
+				found = true
+				break
+			}
+		}
+		if !found {
+			beyond = append(beyond, k)
+		}
+	}
+	return beyond
 }
 
 // isSessionSealed reports whether a sealed blob (customer_encrypted) is in the
@@ -1741,6 +1884,26 @@ func (h *Handler) buildD5UpdateEvent(parsed map[string]any, eventType, partnerID
 			"ok":     false,
 			"error":  "invalid_update_types",
 			"detail": "update_types must be a list of " + strings.Join(updateKinds, "|") + ". A name this build does not know was refused rather than dropped. Update the oneaddress Go SDK.",
+		}
+	}
+	// The relay states in the signed body what it charged for and the
+	// recipient consented to. It cannot read the envelope, so this is the one
+	// place the two meet: an envelope sealing more than the body lists is
+	// refused, never narrowed.
+	bodyKindsRaw, bodyKindsPresent := parsed["update_types"]
+	sentKinds, ok := BodyUpdateTypes(bodyKindsRaw, bodyKindsPresent)
+	if !ok {
+		return nil, 422, map[string]any{
+			"ok":     false,
+			"error":  "invalid_update_types",
+			"detail": "the body's update_types must be a list of " + strings.Join(updateKinds, "|") + ".",
+		}
+	}
+	if beyond := updateTypesBeyondBody(kinds, sentKinds); len(beyond) > 0 {
+		return nil, 422, map[string]any{
+			"ok":     false,
+			"error":  "update_types_exceed_body",
+			"detail": "the envelope carries " + strings.Join(beyond, ", ") + ", which the signed body does not list",
 		}
 	}
 	concerns := func(kind string) bool {
@@ -1847,6 +2010,16 @@ func (h *Handler) buildD5UpdateEvent(parsed map[string]any, eventType, partnerID
 		loaV2Inputs{envelope: envelope, name: data.VerifiedName})
 	if refusal != nil {
 		return nil, 500, refusal
+	}
+	// Every LOA has carried v2 since 24 Oct 2026. A v1-only one binds neither
+	// this recipient nor this envelope, so it is a captured record being
+	// paired with something else.
+	if loa != nil && !HasLoaV2(*loa) {
+		return nil, 422, map[string]any{
+			"ok":     false,
+			"error":  "loa_v1_only",
+			"detail": "the consent record carries no v2 binding",
+		}
 	}
 	ev.D5LOA = loa
 	ev.LoaRef = ref

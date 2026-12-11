@@ -13,14 +13,23 @@ import (
 	"testing"
 )
 
+// testEventBody builds a test record. The untampered envelope is resealed with
+// test_verification_id, as the portal seals it, so the record answers its own
+// test; a tampered one is sent as given.
 func testEventBody(t *testing.T, event, envelope string) string {
 	t.Helper()
+	var share any = sessionVectorShare()
+	if envelope == sdEnvelope {
+		pt := sessionPlaintext("")
+		pt["test_verification_id"] = "ver-123"
+		share, envelope = sealSession(t, mustJSON(t, pt))
+	}
 	b, err := json.Marshal(map[string]any{
 		"event":              event,
 		"oneaddress_version": "2026.1",
 		"partner_id":         ecdhPartnerID,
 		"session_envelope":   envelope,
-		"session_key_share":  sessionVectorShare(),
+		"session_key_share":  share,
 		"index":              3,
 		"total":              5,
 		"verification_id":    "ver-123",
@@ -49,7 +58,7 @@ func TestHandleTestEvents(t *testing.T) {
 		t.Run(event+" decrypts and replies verification", func(t *testing.T) {
 			r := &testRecorder{}
 			body := testEventBody(t, event, sdEnvelope)
-			_, headers := signAndHeaders(tvSecret, body, "probe-"+event)
+			body, headers := signAndHeaders(tvSecret, body, "probe-"+event)
 			status, resp := r.handler(ecdhPrivKeyB64, true).Handle(body, headers)
 			if status != 200 {
 				t.Fatalf("status = %d (%v), want 200", status, resp)
@@ -80,7 +89,7 @@ func TestHandleTestEvents(t *testing.T) {
 		r := &testRecorder{}
 		ops := &ecdhDelegate{pkcs8B64: ecdhPrivKeyB64}
 		body := testEventBody(t, "address.test", sdEnvelope)
-		_, headers := signAndHeaders(tvSecret, body, "probe-kms")
+		body, headers := signAndHeaders(tvSecret, body, "probe-kms")
 		status, resp := r.handler("", true).WithPrivateKeyOperations(ops).Handle(body, headers)
 		if status != 200 || resp["verification"] != true {
 			t.Fatalf("status=%d resp=%v, want 200 verification", status, resp)
@@ -94,7 +103,7 @@ func TestHandleTestEvents(t *testing.T) {
 		r := &testRecorder{}
 		tampered := sdEnvelope[:len(sdEnvelope)-4] + "AAAA"
 		body := testEventBody(t, "address.test", tampered)
-		_, headers := signAndHeaders(tvSecret, body, "probe-tampered")
+		body, headers := signAndHeaders(tvSecret, body, "probe-tampered")
 		status, resp := r.handler(ecdhPrivKeyB64, true).Handle(body, headers)
 		if status != 500 {
 			t.Errorf("status = %d, want 500", status)
@@ -110,7 +119,7 @@ func TestHandleTestEvents(t *testing.T) {
 	t.Run("bad signature rejected before decrypt", func(t *testing.T) {
 		r := &testRecorder{}
 		body := testEventBody(t, "address.test", sdEnvelope)
-		_, headers := signAndHeaders("whsec_wrong", body, "probe-badsig")
+		body, headers := signAndHeaders("whsec_wrong", body, "probe-badsig")
 		status, _ := r.handler(ecdhPrivKeyB64, true).Handle(body, headers)
 		if status != 401 || len(r.tests) != 0 {
 			t.Errorf("status=%d tests=%d, want 401 and no callback", status, len(r.tests))
@@ -120,7 +129,7 @@ func TestHandleTestEvents(t *testing.T) {
 	t.Run("without WithTest falls through to skipped", func(t *testing.T) {
 		r := &testRecorder{}
 		body := testEventBody(t, "address.test", sdEnvelope)
-		_, headers := signAndHeaders(tvSecret, body, "probe-unwired")
+		body, headers := signAndHeaders(tvSecret, body, "probe-unwired")
 		status, resp := r.handler(ecdhPrivKeyB64, false).Handle(body, headers)
 		if status != 200 || resp["skipped"] != true {
 			t.Errorf("status=%d resp=%v, want 200 skipped", status, resp)

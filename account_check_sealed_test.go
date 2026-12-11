@@ -107,8 +107,8 @@ func answerAccountCheck(t *testing.T, c accountCheckCase, key string, ops Privat
 	if ops != nil {
 		h = h.WithPrivateKeyOperations(ops)
 	}
-	_, headers := signAndHeaders(tvSecret, string(body), "acs-"+c.ID)
-	status, resp := h.Handle(string(body), headers)
+	sent, headers := signAndHeaders(tvSecret, string(body), "acs-"+c.ID)
+	status, resp := h.Handle(sent, headers)
 	return status, resp, seen
 }
 

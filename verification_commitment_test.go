@@ -115,13 +115,19 @@ func relayCommitment(secret, canonical string) string {
 // address.test body. extra fields override or remove body fields (nil removes).
 func sealedTestBody(t *testing.T, extra map[string]any) string {
 	t.Helper()
+	// Sealed for the test it answers, as the portal seals it.
+	verificationID := "7f3c2a10-5b6e-4d8a-9c1f-2e4b6a8d0c12"
+	if id, ok := extra["verification_id"].(string); ok {
+		verificationID = id
+	}
 	share, envelope := sealSession(t, mustJSON(t, map[string]any{
 		"v":             2,
 		"verified_name": "  TEST\tSarah   Mitchell ",
 		"new_address": map[string]any{
 			"street": "14 Rosewood\r\nDrive", "suburb": "Newtown", "state": "NSW", "postcode": "2042", "country": "AU",
 		},
-		"account_number": "TEST-0001",
+		"account_number":       "TEST-0001",
+		"test_verification_id": verificationID,
 	}))
 	body := map[string]any{
 		"event":              "address.test",
@@ -163,7 +169,7 @@ func TestHandlerAddressTestCommitment(t *testing.T) {
 
 	t.Run("an indexed address.test carries the commitment the relay computes", func(t *testing.T) {
 		body := sealedTestBody(t, nil)
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		status, resp := testHandler(tvSecret).Handle(body, headers)
 		if status != 200 {
 			t.Fatalf("status = %d (%v)", status, resp)
@@ -178,7 +184,7 @@ func TestHandlerAddressTestCommitment(t *testing.T) {
 
 	t.Run("inside the grace window it is keyed with the previous secret that matched", func(t *testing.T) {
 		body := sealedTestBody(t, nil)
-		_, headers := signAndHeaders(tvSecret, body, "")
+		body, headers := signAndHeaders(tvSecret, body, "")
 		h := testHandler("whsec_rotated_new_secret").WithGraceSecret(tvSecret, time.Now().Add(time.Hour))
 		status, resp := h.Handle(body, headers)
 		if status != 200 {
@@ -198,7 +204,7 @@ func TestHandlerAddressTestCommitment(t *testing.T) {
 	} {
 		t.Run(name+" means no commitment", func(t *testing.T) {
 			body := sealedTestBody(t, extra)
-			_, headers := signAndHeaders(tvSecret, body, "")
+			body, headers := signAndHeaders(tvSecret, body, "")
 			status, resp := testHandler(tvSecret).Handle(body, headers)
 			if status != 200 || resp["verification"] != true {
 				t.Fatalf("status = %d (%v)", status, resp)
