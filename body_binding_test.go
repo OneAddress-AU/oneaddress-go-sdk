@@ -5,6 +5,8 @@ package oneaddress
 // applies once whatever dispatch id it arrives under.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"testing"
 	"time"
@@ -104,6 +106,20 @@ func TestOneUpdateAppliesOnce(t *testing.T) {
 			t.Fatal("the replay's dispatch id was left claimed")
 		}
 	})
+	t.Run("a second account at the same partner is applied", func(t *testing.T) {
+		// Each account's copy is sealed on its own, so the envelopes differ.
+		other := withBody(t, d5Body(t, sessionPlaintext("u-1"), nil), map[string]any{"update_id": 4242})
+		store := NewMemoryIdempotencyStore(time.Minute)
+		calls := 0
+		h := plainHandler(func(UpdateEvent) error { calls++; return nil }).WithIdempotencyStore(store)
+		sent, headers := signAndHeaders(tvSecret, body, "151")
+		h.Handle(sent, headers)
+		sent, headers = signAndHeaders(tvSecret, other, "152")
+		status, resp := h.Handle(sent, headers)
+		if status != 200 || resp["duplicate"] == true || calls != 2 {
+			t.Fatalf("status=%d resp=%v calls=%d, want both accounts applied", status, resp, calls)
+		}
+	})
 	t.Run("a legacy store sees the update too", func(t *testing.T) {
 		store := &memStore{seen: map[string]bool{}}
 		calls := 0
@@ -140,12 +156,15 @@ func TestOneUpdateAppliesOnce(t *testing.T) {
 }
 
 func TestUpdateIdempotencyKey(t *testing.T) {
+	eSum, fSum := sha256.Sum256([]byte("e")), sha256.Sum256([]byte("f"))
+	eHash, fHash := hex.EncodeToString(eSum[:]), hex.EncodeToString(fSum[:])
 	cases := []struct {
 		body map[string]any
 		want string
 	}{
-		{map[string]any{"event": "address.updated", "session_envelope": "e", "update_id": float64(42)}, "update:42"},
-		{map[string]any{"event": "contact.updated", "session_envelope": "e", "update_id": "ab12"}, "update:ab12"},
+		{map[string]any{"event": "address.updated", "session_envelope": "e", "update_id": float64(42)}, "update:42:" + eHash},
+		{map[string]any{"event": "contact.updated", "session_envelope": "e", "update_id": "ab12"}, "update:ab12:" + eHash},
+		{map[string]any{"event": "contact.updated", "session_envelope": "f", "update_id": "ab12"}, "update:ab12:" + fHash},
 		{map[string]any{"event": "address.updated", "session_envelope": "e", "update_id": 1.5}, ""},
 		{map[string]any{"event": "address.updated", "session_envelope": "e", "update_id": ""}, ""},
 		{map[string]any{"event": "address.updated", "update_id": float64(42)}, ""},

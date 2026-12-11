@@ -1710,27 +1710,37 @@ func (h *Handler) releaseDispatchClaim(store AtomicIdempotencyStore, dispatchID 
 }
 
 // UpdateIdempotencyKey is the idempotency key for the UPDATE a delivery
-// carries, beside its dispatch id: "update:<update_id>" for an
-// address.updated or contact.updated D5 body, "" for anything else.
+// carries, beside its dispatch id: "update:<update_id>:<sha256 of
+// session_envelope>" for an address.updated or contact.updated D5 body, ""
+// for anything else.
+//
+// The envelope hash is part of the key because update_id names the
+// customer's update, not the account: a customer with two accounts at one
+// partner gets two dispatches with the same update_id and a separate
+// envelope each. A resend of one dispatch carries the same envelope.
 func UpdateIdempotencyKey(parsed map[string]any) string {
 	event, _ := parsed["event"].(string)
 	if event != "address.updated" && event != "contact.updated" {
 		return ""
 	}
-	if _, ok := parsed["session_envelope"].(string); !ok {
+	envelope, ok := parsed["session_envelope"].(string)
+	if !ok {
 		return ""
 	}
+	var ref string
 	switch id := parsed["update_id"].(type) {
 	case float64:
 		if id == math.Trunc(id) && math.Abs(id) <= 1<<53-1 {
-			return "update:" + strconv.FormatInt(int64(id), 10)
+			ref = strconv.FormatInt(int64(id), 10)
 		}
 	case string:
-		if id != "" {
-			return "update:" + id
-		}
+		ref = id
 	}
-	return ""
+	if ref == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(envelope))
+	return "update:" + ref + ":" + hex.EncodeToString(sum[:])
 }
 
 // BodyUpdateTypes reads the kinds the signed body says the relay sent. Absent
