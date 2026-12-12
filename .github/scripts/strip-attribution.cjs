@@ -20,8 +20,9 @@
  *   node strip-attribution.cjs sweep   every PR updated in the last SWEEP_DAYS
  *
  * Needs GITHUB_TOKEN and GITHUB_REPOSITORY. Node 18+ (global fetch).
- * Identical copies live in oneaddress-app, oneaddress-go-sdk and
- * marlowe-reports; the tests are in oneaddress-app.
+ * Identical copies live in oneaddress-app and oneaddress-go-sdk; the tests are
+ * in oneaddress-app. marlowe-reports had a copy until it was archived (read
+ * only, so its workflows no longer run).
  */
 
 const LINE_RULES = [
