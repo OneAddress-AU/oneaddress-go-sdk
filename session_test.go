@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -96,15 +97,42 @@ type memStore struct{ seen map[string]bool }
 func (m *memStore) Has(id string) bool { return m.seen[id] }
 func (m *memStore) Set(id string)      { m.seen[id] = true }
 
+// signAndHeaders signs body as the relay does: a dispatch id goes into the
+// signed body as well as the header, unless the body already names one. It
+// returns the body as sent.
 func signAndHeaders(secret, body, dispatch string) (string, map[string]string) {
+	body = bindDispatchForTest(body, dispatch)
 	ts := fmt.Sprintf("%d", time.Now().Unix())
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(ts + "." + body))
-	return ts, map[string]string{
+	return body, map[string]string{
 		"X-OneAddress-Timestamp": ts,
 		"X-OneAddress-Signature": hex.EncodeToString(mac.Sum(nil)),
 		"X-OneAddress-Dispatch":  dispatch,
 	}
+}
+
+// bindDispatchForTest writes dispatch into a JSON object body that does not
+// already carry a dispatch_id. Anything else comes back unchanged.
+func bindDispatchForTest(body, dispatch string) string {
+	if dispatch == "" {
+		return body
+	}
+	dec := json.NewDecoder(strings.NewReader(body))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return body
+	}
+	if _, has := m["dispatch_id"]; has {
+		return body
+	}
+	m["dispatch_id"] = dispatch
+	out, err := json.Marshal(m)
+	if err != nil {
+		return body
+	}
+	return string(out)
 }
 
 func TestHandleAccountVerify(t *testing.T) {
@@ -129,7 +157,7 @@ func TestHandleAccountVerify(t *testing.T) {
 				got = e
 				return map[string]any{"status": "match"}, nil
 			})
-		_, headers := signAndHeaders(tvSecret, bodyStr, "av-1")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "av-1")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 {
 			t.Fatalf("status = %d, want 200", status)
@@ -150,7 +178,7 @@ func TestHandleAccountVerify(t *testing.T) {
 
 	t.Run("skipped when no callback", func(t *testing.T) {
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
-		_, headers := signAndHeaders(tvSecret, bodyStr, "av-2")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "av-2")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["skipped"] != true {
 			t.Errorf("status=%d resp=%v, want 200 skipped", status, resp)
@@ -202,7 +230,7 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 			got = e
 			return nil
 		}).WithRequireLoa(false)
-		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-1")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "d5-1")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["ok"] != true {
 			t.Fatalf("status=%d resp=%v, want 200 ok", status, resp)
@@ -225,13 +253,13 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 	})
 
 	t.Run("loa_encrypted yields a populated loa_ref", func(t *testing.T) {
-		bodyStr := d5UpdatedBody(t, true)
+		bodyStr := v2Dispatch(t, "Timothy Hooper", "Timothy Hooper", ecdhPartnerID, nil, 4242, nil)
 		var got UpdateEvent
 		h := NewHandler(tvSecret, ecdhPrivKeyB64, func(e UpdateEvent) error {
 			got = e
 			return nil
 		}).WithRequireLoa(false)
-		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-2")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "d5-2")
 		status, _ := h.Handle(bodyStr, headers)
 		if status != 200 {
 			t.Fatalf("status = %d, want 200", status)
@@ -266,7 +294,7 @@ func TestHandleD5AddressUpdated(t *testing.T) {
 			called = true
 			return nil
 		}).WithRequireLoa(false)
-		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-3")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "d5-3")
 		// S-M2: a decrypt failure must return 500 (retryable) so a transient
 		// fault isn't turned into permanent non-delivery — unified with the
 		// TS/Java/C# SDKs.
@@ -300,9 +328,9 @@ func TestHandleIdempotency(t *testing.T) {
 		}).
 		WithIdempotencyStore(store)
 
-	_, headers := signAndHeaders(tvSecret, bodyStr, "dup-1")
+	bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "dup-1")
 	h.Handle(bodyStr, headers)
-	_, headers2 := signAndHeaders(tvSecret, bodyStr, "dup-1")
+	bodyStr, headers2 := signAndHeaders(tvSecret, bodyStr, "dup-1")
 	_, resp := h.Handle(bodyStr, headers2)
 	if resp["duplicate"] != true {
 		t.Errorf("second delivery resp = %v, want duplicate:true", resp)
