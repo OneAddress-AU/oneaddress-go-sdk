@@ -330,13 +330,17 @@ func TestLoaV2Handler(t *testing.T) {
 		refused(t, runParity(t, plainHandler, v2Dispatch(t, "A B", "A B", ecdhPartnerID, nil, 4242,
 			func(l *OneAddressD5LOA) { l.EnvelopeSHA256 = &other })), LoaV2EnvelopeMismatch)
 	})
-	t.Run("a v1-only LOA behaves exactly as before", func(t *testing.T) {
-		r := runParity(t, withKey, v2Dispatch(t, "Jane Citizen", "Timothy John Hooper", ecdhPartnerID, []string{"Tim"}, 4242,
-			func(l *OneAddressD5LOA) {
-				l.PartnerID, l.EnvelopeSHA256, l.OneAddressSignatureV2, l.ConsumerTypedAliases = nil, nil, nil, nil
-			}))
-		if r.status != 200 || !reflect.DeepEqual(r.event.Customer.KnownNames, []string{"Tim"}) {
-			t.Fatalf("status=%d resp=%v known=%v", r.status, r.resp, r.event.Customer.KnownNames)
+	// Every LOA has carried v2 since 24 Oct 2026, so a v1-only one is a
+	// captured record paired with another envelope (10 Dec 2026).
+	t.Run("a v1-only LOA is refused", func(t *testing.T) {
+		for _, h := range []func(func(UpdateEvent) error) *Handler{withKey, plainHandler} {
+			r := runParity(t, h, v2Dispatch(t, "Jane Citizen", "Timothy John Hooper", ecdhPartnerID, []string{"Tim"}, 4242,
+				func(l *OneAddressD5LOA) {
+					l.PartnerID, l.EnvelopeSHA256, l.OneAddressSignatureV2, l.ConsumerTypedAliases = nil, nil, nil, nil
+				}))
+			if r.status != 422 || r.resp["error"] != "loa_v1_only" || r.calls != 0 {
+				t.Fatalf("status=%d resp=%v calls=%d, want 422 loa_v1_only and no callback", r.status, r.resp, r.calls)
+			}
 		}
 	})
 }

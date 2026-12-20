@@ -288,6 +288,10 @@ func unwrapSessionKeyHybrid(privateKeySeedB64, epkB64, wrappedKeyB64, partnerID 
 	if err != nil {
 		return nil, fmt.Errorf("oneaddress: decode KEM ciphertext (epk): %w", err)
 	}
+	// circl panics on a ciphertext of the wrong length; refuse it by name.
+	if len(kemCt) != xwing.CiphertextSize {
+		return nil, fmt.Errorf("oneaddress: X-Wing KEM ciphertext must be %d bytes, got %d", xwing.CiphertextSize, len(kemCt))
+	}
 	sharedSecret := xwing.Decapsulate(kemCt, seed)
 	return unwrapWithSharedSecret(sharedSecret, wrappedKeyB64, hybridWrapInfo(partnerID))
 }
@@ -473,6 +477,8 @@ func requiredOperation(alg string) string {
 		return "DecryptRSAOAEP"
 	case hybridSessionAlg:
 		return "DecapsulateXWing"
+	case mlkem1024P384SessionAlg:
+		return "DecapsulateMLKEM1024P384"
 	default:
 		return "DeriveSharedSecret"
 	}
@@ -496,7 +502,7 @@ func checkSharedSecretLen(ops PrivateKeyOperations, secret []byte, what string) 
 // ops is nil the private-key step uses privateKeyPKCS8B64; otherwise ops
 // performs it. Everything else is common.
 func decryptSessionCore(share SessionKeyShare, envelopeB64, privateKeyPKCS8B64 string, ops PrivateKeyOperations, partnerID string) ([]byte, error) {
-	if share.Alg != sessionAlg && share.Alg != rsaSessionAlg && share.Alg != hybridSessionAlg {
+	if share.Alg != sessionAlg && share.Alg != rsaSessionAlg && share.Alg != hybridSessionAlg && share.Alg != mlkem1024P384SessionAlg {
 		return nil, fmt.Errorf("oneaddress: unsupported session alg %q", share.Alg)
 	}
 	if share.V != 2 {
@@ -510,6 +516,7 @@ func decryptSessionCore(share SessionKeyShare, envelopeB64, privateKeyPKCS8B64 s
 		ecdhOps  ECDHDeriver
 		rsaOps   RSAOAEPDecrypter
 		xwingOps XWingDecapsulator
+		pq2Ops   MLKEM1024P384Decapsulator
 	)
 	if ops != nil {
 		var ok bool
@@ -518,6 +525,8 @@ func decryptSessionCore(share SessionKeyShare, envelopeB64, privateKeyPKCS8B64 s
 			rsaOps, ok = ops.(RSAOAEPDecrypter)
 		case hybridSessionAlg:
 			xwingOps, ok = ops.(XWingDecapsulator)
+		case mlkem1024P384SessionAlg:
+			pq2Ops, ok = ops.(MLKEM1024P384Decapsulator)
 		default:
 			ecdhOps, ok = ops.(ECDHDeriver)
 		}
@@ -530,6 +539,33 @@ func decryptSessionCore(share SessionKeyShare, envelopeB64, privateKeyPKCS8B64 s
 	var skN []byte
 	var err error
 	switch share.Alg {
+	case mlkem1024P384SessionAlg:
+		// Post-quantum hybrid (ML-KEM-1024 + P-384). share.EPK is the 1665-byte
+		// KEM ciphertext; the key path's private key is the 32-byte seed.
+		kemCt, derr := decodeB64(share.EPK)
+		if derr != nil {
+			return nil, fmt.Errorf("oneaddress: decode KEM ciphertext (epk): %w", derr)
+		}
+		var shared []byte
+		if ops == nil {
+			seed, serr := decodeB64(privateKeyPKCS8B64)
+			if serr != nil {
+				return nil, fmt.Errorf("oneaddress: decode ML-KEM-1024 + P-384 secret: %w", serr)
+			}
+			shared, err = mlkem1024P384Decapsulate(kemCt, seed)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			shared, err = pq2Ops.DecapsulateMLKEM1024P384(kemCt)
+			if err != nil {
+				return nil, fmt.Errorf("oneaddress: key source %q DecapsulateMLKEM1024P384: %w", ops.Name(), err)
+			}
+			if err = checkSharedSecretLen(ops, shared, "ML-KEM-1024 + P-384 decapsulation"); err != nil {
+				return nil, err
+			}
+		}
+		skN, err = unwrapWithSharedSecret(shared, share.WrappedKey, mlkem1024P384WrapInfo(partnerID))
 	case hybridSessionAlg:
 		// Post-quantum hybrid (X-Wing). share.EPK is the KEM ciphertext. For the
 		// key path privateKeyPKCS8B64 carries the 32-byte X-Wing secret (base64).

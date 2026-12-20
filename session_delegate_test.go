@@ -288,14 +288,14 @@ func TestDecryptLoaEncryptedWithDelegate(t *testing.T) {
 
 func TestHandlerWithPrivateKeyOperations(t *testing.T) {
 	t.Run("D5 address.updated and loa_encrypted go through the delegate", func(t *testing.T) {
-		bodyStr := d5UpdatedBody(t, true)
+		bodyStr := v2Dispatch(t, "Timothy Hooper", "Timothy Hooper", ecdhPartnerID, nil, 4242, nil)
 		d := &ecdhDelegate{pkcs8B64: ecdhPrivKeyB64}
 		var got UpdateEvent
 		h := NewHandler(tvSecret, "", func(e UpdateEvent) error {
 			got = e
 			return nil
 		}).WithRequireLoa(false).WithPrivateKeyOperations(d)
-		_, headers := signAndHeaders(tvSecret, bodyStr, "d5-ops-1")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "d5-ops-1")
 		status, resp := h.Handle(bodyStr, headers)
 		if status != 200 || resp["ok"] != true {
 			t.Fatalf("status=%d resp=%v, want 200 ok", status, resp)
@@ -321,7 +321,7 @@ func TestHandlerWithPrivateKeyOperations(t *testing.T) {
 		bodyStr := string(body)
 		h := NewHandler(tvSecret, "", func(UpdateEvent) error { return nil }).WithRequireLoa(false).
 			WithPrivateKeyOperations(nameOnly{})
-		_, headers := signAndHeaders(tvSecret, bodyStr, "legacy-ops-1")
+		bodyStr, headers := signAndHeaders(tvSecret, bodyStr, "legacy-ops-1")
 		status, resp := h.Handle(bodyStr, headers)
 		msg, _ := resp["error"].(string)
 		if status != 500 || !strings.Contains(msg, `"test-empty"`) || !strings.Contains(msg, "session envelopes only") {

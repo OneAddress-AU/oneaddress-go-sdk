@@ -44,7 +44,7 @@ func TestRetractionAcknowledged(t *testing.T) {
 		WithIdempotencyStore(NewMemoryIdempotencyStore(0)).
 		WithRetraction(func(e RetractionEvent) error { got = append(got, e); return nil })
 	body := retractionBody(t, nil)
-	_, headers := signAndHeaders(tvSecret, body, "retract-12")
+	body, headers := signAndHeaders(tvSecret, body, "retract-12")
 	status, resp := h.Handle(body, headers)
 	if status != 200 || resp["retracted"] != true {
 		t.Fatalf("status %d resp %v, want 200 retracted", status, resp)
@@ -57,7 +57,7 @@ func TestRetractionAcknowledged(t *testing.T) {
 		t.Errorf("event = %+v", e)
 	}
 	// A repeat is a duplicate and does not run the callback again.
-	_, headers = signAndHeaders(tvSecret, body, "retract-12")
+	body, headers = signAndHeaders(tvSecret, body, "retract-12")
 	status, resp = h.Handle(body, headers)
 	if status != 200 || resp["duplicate"] != true || len(got) != 1 {
 		t.Errorf("repeat: status %d resp %v calls %d", status, resp, len(got))
@@ -77,11 +77,11 @@ func TestRetractionErrorIsRetried(t *testing.T) {
 			return nil
 		})
 	body := retractionBody(t, nil)
-	_, headers := signAndHeaders(tvSecret, body, "retract-12")
+	body, headers := signAndHeaders(tvSecret, body, "retract-12")
 	if status, _ := h.Handle(body, headers); status != 500 {
 		t.Fatalf("status %d, want 500", status)
 	}
-	_, headers = signAndHeaders(tvSecret, body, "retract-12")
+	body, headers = signAndHeaders(tvSecret, body, "retract-12")
 	if status, resp := h.Handle(body, headers); status != 200 || resp["retracted"] != true {
 		t.Fatalf("retry: %d %v", status, resp)
 	}
@@ -90,7 +90,7 @@ func TestRetractionErrorIsRetried(t *testing.T) {
 func TestRetractionUnwiredIsNotAcknowledged(t *testing.T) {
 	h := NewHandler(tvSecret, ecdhPrivKeyB64, func(UpdateEvent) error { return nil }).WithRequireLoa(false)
 	body := retractionBody(t, nil)
-	_, headers := signAndHeaders(tvSecret, body, "retract-12")
+	body, headers := signAndHeaders(tvSecret, body, "retract-12")
 	status, resp := h.Handle(body, headers)
 	if status != 200 || resp["skipped"] != true || resp["missing_callback"] != "WithRetraction" {
 		t.Fatalf("status %d resp %v", status, resp)
@@ -115,7 +115,7 @@ func TestRetractionMalformed(t *testing.T) {
 	}
 	for i, m := range cases {
 		body := retractionBody(t, m)
-		_, headers := signAndHeaders(tvSecret, body, "retract-12")
+		body, headers := signAndHeaders(tvSecret, body, "retract-12")
 		if status, _ := h.Handle(body, headers); status != 400 {
 			t.Errorf("case %d: status %d, want 400", i, status)
 		}
@@ -131,7 +131,7 @@ func TestRetractionNullUpdateID(t *testing.T) {
 		WithRequireLoa(false).
 		WithRetraction(func(e RetractionEvent) error { got = e; return nil })
 	body := retractionBody(t, func(b map[string]any) { b["retracts"] = map[string]any{"dispatch_id": "9", "update_id": nil} })
-	_, headers := signAndHeaders(tvSecret, body, "retract-12")
+	body, headers := signAndHeaders(tvSecret, body, "retract-12")
 	if status, _ := h.Handle(body, headers); status != 200 {
 		t.Fatalf("status %d", status)
 	}
@@ -146,7 +146,7 @@ func TestRetractionBadSignature(t *testing.T) {
 		WithRequireLoa(false).
 		WithRetraction(func(RetractionEvent) error { calls++; return nil })
 	body := retractionBody(t, nil)
-	_, headers := signAndHeaders("wrong", body, "retract-12")
+	body, headers := signAndHeaders("wrong", body, "retract-12")
 	if status, _ := h.Handle(body, headers); status != 401 {
 		t.Errorf("status %d, want 401", status)
 	}

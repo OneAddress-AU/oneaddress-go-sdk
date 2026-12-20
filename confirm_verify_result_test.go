@@ -198,7 +198,7 @@ func TestHandlerPostsVerifyResultToCallbackURL(t *testing.T) {
 		WithVerify(func(UpdateEvent) (map[string]any, error) {
 			return map[string]any{"match": true, "note": "on file"}, nil
 		})
-	_, headers := signAndHeaders(tvSecret, body, "")
+	body, headers := signAndHeaders(tvSecret, body, "")
 	status, resp := h.Handle(body, headers)
 	if status != 200 || resp["ok"] != true || resp["match"] != true {
 		t.Fatalf("status=%d resp=%v, want the existing 200 answer", status, resp)
@@ -240,7 +240,7 @@ func TestHandlerVerifyCallbackFailuresAreLoggedNot500(t *testing.T) {
 			}
 			body := verifyBody(t, c.extra)
 			h := plainHandler(nil).WithCallbackHTTPClient(client).WithVerify(c.fn)
-			_, headers := signAndHeaders(tvSecret, body, "")
+			body, headers := signAndHeaders(tvSecret, body, "")
 			status, resp := h.Handle(body, headers)
 			if status != 200 || resp["ok"] != true {
 				t.Fatalf("status=%d resp=%v, want 200", status, resp)
